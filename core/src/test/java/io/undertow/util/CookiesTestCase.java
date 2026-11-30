@@ -164,7 +164,7 @@ public class CookiesTestCase {
 
         Cookie cookie = cookies.get("name1");
         Assert.assertEquals("name1", cookie.getName());
-        Assert.assertEquals("\"value1\"", cookie.getValue());
+        Assert.assertEquals("value1", cookie.getValue());
         Assert.assertNull("example.com", cookie.getDomain());
 //        Assert.assertNull(1, cookie.getVersion());
         Assert.assertNull("/servlet_pluh_cookie_web", cookie.getPath());
@@ -235,7 +235,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         Cookie cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE=THE_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE=THE_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -250,7 +250,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         Cookie cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE=THE_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE=THE_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -265,7 +265,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         Cookie cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -275,7 +275,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -285,7 +285,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -301,7 +301,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         Cookie cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -311,7 +311,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -321,7 +321,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         cookie = cookies.get("CUSTOMER");
         Assert.assertNotNull(cookie);
-        Assert.assertEquals("\"WILE_E_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE", cookie.getValue());
         cookie = cookies.get("SHIPPING");
         Assert.assertNotNull(cookie);
         Assert.assertEquals("FEDEX", cookie.getValue());
@@ -444,7 +444,7 @@ public class CookiesTestCase {
 
         cookie = cookies.get("foo");
         Assert.assertEquals("foo", cookie.getName());
-        Assert.assertEquals("\"\\\"", cookie.getValue()); // unescaped backslash exists at the last of the value
+        Assert.assertEquals("\\", cookie.getValue()); // unescaped backslash exists at the last of the value
     }
 
     @Test
@@ -564,7 +564,7 @@ public class CookiesTestCase {
         Assert.assertEquals(2, cookies.size());
         Cookie cookie = cookies.get("CUSTOMER");
         Assert.assertEquals("CUSTOMER", cookie.getName());
-        Assert.assertEquals("\"WILE_E_COYOTE\"", cookie.getValue());
+        Assert.assertEquals("WILE_E_COYOTE", cookie.getValue());
         cookie = cookies.get("BAD");
         Assert.assertNull(cookie);
         cookie = cookies.get("SHIPPING");
