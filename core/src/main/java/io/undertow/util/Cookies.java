@@ -425,7 +425,7 @@ public class Cookies {
     }
 
     private static String stripQuotes(String value) {
-        if (value.charAt(0) == '"' && value.charAt(value.length() -1) == '"') {
+        if (value != null && value.length() > 1 && value.charAt(0) == '"' && value.charAt(value.length() -1) == '"') {
             return value.substring(1, value.length() -1);
         }
         return value;
@@ -444,8 +444,8 @@ public class Cookies {
             return;
         }
 
+        final String noQuotesValue = stripQuotes(value);
         if (!cookieJar.name.isEmpty() && cookieJar.name.charAt(0) == '$') {
-            final String noQuotesValue = stripQuotes(value);
             if (cookieJar.name.equals(VERSION)) {
                 cookieJar.version = Integer.parseInt(noQuotesValue);
                 //Theoretically this should happen only once at the start
@@ -455,7 +455,7 @@ public class Cookies {
             }
         } else {
             storeCookie(cookieJar);
-            cookieJar.currentCookie = new CookieImpl(cookieJar.name, value);
+            cookieJar.currentCookie = new CookieImpl(cookieJar.name, noQuotesValue);
             cookieJar.name = null;
             if (cookieJar.version != -1) {
                 cookieJar.currentCookie.setVersion(cookieJar.version);
