@@ -69,6 +69,9 @@ public class SessionCookieConfig extends CookieAttributes<SessionCookieConfig> i
         final Cookie cookie = exchange.getRequestCookie(cookieName);
         if (cookie != null) {
             UndertowLogger.SESSION_LOGGER.tracef("Found session cookie session id %s on %s", cookie, exchange);
+            if (cookie.getValue() != null && cookie.getValue().startsWith("\"")) {
+                cookie.setValue(cookie.getValue().substring(1));
+            }
             return cookie.getValue();
         }
         return null;
