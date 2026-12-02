@@ -75,6 +75,12 @@ public interface UndertowLogger extends BasicLogger {
      */
     UndertowLogger REQUEST_IO_LOGGER = Logger.getMessageLogger(UndertowLogger.class, UndertowLogger.class.getPackage().getName() + ".request.io");
     UndertowLogger ERROR_RESPONSE = Logger.getMessageLogger(UndertowLogger.class, UndertowLogger.class.getPackage().getName() + ".request.error-response");
+    /**
+     * Logger used for SSL/TLS engine diagnostics. Logs every invocation made against the {@link javax.net.ssl.SSLEngine}
+     * and the result returned by it. This is very verbose, as a wrap/unwrap happens for every TLS record, and is
+     * intended to be enabled only while diagnosing a specific TLS problem.
+     */
+    UndertowLogger SSL_LOGGER = Logger.getMessageLogger(UndertowLogger.class, UndertowLogger.class.getPackage().getName() + ".ssl");
 
     @LogMessage(level = ERROR)
     @Message(id = 5001, value = "An exception occurred processing the request")
