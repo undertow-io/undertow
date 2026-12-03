@@ -22,7 +22,6 @@ import static io.undertow.servlet.Servlets.servlet;
 
 import java.io.IOException;
 import java.util.Collections;
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 
 import org.apache.http.HttpResponse;
@@ -36,8 +35,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import io.undertow.util.StatusCodes;
-import io.undertow.servlet.ServletExtension;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.test.util.DeploymentUtils;
 import io.undertow.testutils.DefaultServer;
 import io.undertow.testutils.HttpClientUtils;
@@ -52,11 +49,8 @@ public class DefaultCharsetTestCase {
 
     @BeforeClass
     public static void setup() throws ServletException {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-                                         @Override
-                                         public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
-                                             deploymentInfo.setDefaultEncoding("UTF-8");
-                                         }
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
+                                        deploymentInfo.setDefaultEncoding("UTF-8");
                                      },
                 servlet("servlet", DefaultCharsetServlet.class)
                         .addMapping("/writer"),

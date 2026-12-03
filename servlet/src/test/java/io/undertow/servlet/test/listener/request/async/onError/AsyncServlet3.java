@@ -32,11 +32,8 @@ public class AsyncServlet3 extends HttpServlet {
         final AsyncContext ctx = req.startAsync();
         ctx.addListener(new SimpleAsyncListener());
         ctx.addListener(new AsyncEventListener());
-        Thread thread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                ctx.dispatch("/async2");
-            }
+        Thread thread = new Thread(() -> {
+            ctx.dispatch("/async2");
         });
         thread.start();
     }

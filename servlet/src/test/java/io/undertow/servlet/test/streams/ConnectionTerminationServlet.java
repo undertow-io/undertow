@@ -37,17 +37,19 @@ public class ConnectionTerminationServlet extends HttpServlet{
         req.startAsync();
 
         resp.getOutputStream().print("hi");
-        resp.getOutputStream().setWriteListener(new WriteListener() {
-            @Override
-            public void onWritePossible() throws IOException {
-
-            }
-
-            @Override
-            public void onError(Throwable t) {
-
-            }
-        });
+        resp.getOutputStream().setWriteListener(new ConnectionTerminationWriteListener());
         ServletRequestContext.current().getExchange().getConnection().close();
+    }
+
+    private class ConnectionTerminationWriteListener implements WriteListener {
+        @Override
+        public void onWritePossible() throws IOException {
+
+        }
+
+        @Override
+        public void onError(Throwable t) {
+
+        }
     }
 }

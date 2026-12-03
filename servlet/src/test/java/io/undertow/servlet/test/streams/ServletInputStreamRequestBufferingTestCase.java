@@ -18,11 +18,7 @@
 
 package io.undertow.servlet.test.streams;
 
-import jakarta.servlet.ServletContext;
-
 import io.undertow.server.handlers.RequestBufferingHandler;
-import io.undertow.servlet.ServletExtension;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.ServletInfo;
 import io.undertow.servlet.test.util.DeploymentUtils;
 import io.undertow.testutils.DefaultServer;
@@ -38,11 +34,8 @@ public class ServletInputStreamRequestBufferingTestCase extends AbstractServletI
     @BeforeClass
     public static void setup() {
         DeploymentUtils.setupServlet(
-                new ServletExtension() {
-                    @Override
-                    public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
-                        deploymentInfo.addInitialHandlerChainWrapper(new RequestBufferingHandler.Wrapper(1));
-                    }
+                (deploymentInfo, servletContext) -> {
+                    deploymentInfo.addInitialHandlerChainWrapper(new RequestBufferingHandler.Wrapper(1));
                 },
                 new ServletInfo(BLOCKING_SERVLET, BlockingInputStreamServlet.class)
                         .addMapping("/" + BLOCKING_SERVLET),

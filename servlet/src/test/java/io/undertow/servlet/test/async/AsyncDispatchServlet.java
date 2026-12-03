@@ -33,11 +33,8 @@ public class AsyncDispatchServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         final String path = req.getHeader("dispatch") != null? req.getHeader("dispatch") : "/message";
         final AsyncContext ac = req.startAsync(req, new TestAsyncRespWrapper(resp));
-        ac.start(new Runnable() {
-            @Override
-            public void run() {
-                ac.dispatch(path);
-            }
+        ac.start(() -> {
+            ac.dispatch(path);
         });
     }
 }

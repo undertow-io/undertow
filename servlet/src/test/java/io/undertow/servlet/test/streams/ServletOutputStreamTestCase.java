@@ -20,11 +20,8 @@ package io.undertow.servlet.test.streams;
 
 import java.io.IOException;
 
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 
-import io.undertow.servlet.ServletExtension;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.ServletInfo;
 import io.undertow.servlet.test.util.DeploymentUtils;
 import io.undertow.testutils.DefaultServer;
@@ -58,11 +55,8 @@ public class ServletOutputStreamTestCase {
 
     @BeforeClass
     public static void setup() throws ServletException {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-            @Override
-            public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
-                deploymentInfo.setIgnoreFlush(false);
-            }
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
+            deploymentInfo.setIgnoreFlush(false);
         },
                 new ServletInfo(BLOCKING_SERVLET, BlockingOutputStreamServlet.class)
                         .addMapping("/" + BLOCKING_SERVLET),

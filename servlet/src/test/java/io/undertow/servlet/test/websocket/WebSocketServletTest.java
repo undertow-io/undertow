@@ -68,18 +68,7 @@ public class WebSocketServletTest {
                     @Override
                     public void onConnect(final WebSocketHttpExchange exchange, final WebSocketChannel channel) {
                         connected.set(true);
-                        channel.getReceiveSetter().set(new AbstractReceiveListener() {
-
-                            @Override
-                            protected void onFullTextMessage(WebSocketChannel channel, BufferedTextMessage message) throws IOException {
-                                final String string = message.getData();
-                                if(string.equals("hello")) {
-                                    WebSockets.sendText("world", channel, null);
-                                } else {
-                                    WebSockets.sendText(string, channel, null);
-                                }
-                            }
-                        });
+                        channel.getReceiveSetter().set(new TextReceiveListener());
                         channel.resumeReceives();
                     }
                 })))
@@ -91,5 +80,17 @@ public class WebSocketServletTest {
         client.send(new TextWebSocketFrame(Unpooled.copiedBuffer("hello", US_ASCII)), new FrameChecker(TextWebSocketFrame.class, "world".getBytes(US_ASCII), latch));
         latch.getIoFuture().get();
         client.destroy();
+    }
+
+    private class TextReceiveListener extends AbstractReceiveListener {
+        @Override
+        protected void onFullTextMessage(WebSocketChannel channel, BufferedTextMessage message) throws IOException {
+            final String string = message.getData();
+            if(string.equals("hello")) {
+                WebSockets.sendText("world", channel, null);
+            } else {
+                WebSockets.sendText(string, channel, null);
+            }
+        }
     }
 }

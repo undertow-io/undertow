@@ -34,28 +34,30 @@ public class CompleteAsyncServlet extends HttpServlet {
     @Override
     protected void doGet(final HttpServletRequest req, final HttpServletResponse resp) throws ServletException, IOException {
         req.startAsync();
-        req.getAsyncContext().addListener(new AsyncListener() {
-            @Override
-            public void onComplete(AsyncEvent event) throws IOException {
-                TestListener.addMessage("onComplete");
-            }
-
-            @Override
-            public void onTimeout(AsyncEvent event) throws IOException {
-
-            }
-
-            @Override
-            public void onError(AsyncEvent event) throws IOException {
-
-            }
-
-            @Override
-            public void onStartAsync(AsyncEvent event) throws IOException {
-                TestListener.addMessage("onStartAsync");
-            }
-        });
+        req.getAsyncContext().addListener(new CompleteAsyncServletAsyncListener());
         req.getAsyncContext().complete();
         resp.getWriter().write("asynccomplete");
+    }
+
+    private class CompleteAsyncServletAsyncListener implements AsyncListener {
+        @Override
+        public void onComplete(AsyncEvent event) throws IOException {
+            TestListener.addMessage("onComplete");
+        }
+
+        @Override
+        public void onTimeout(AsyncEvent event) throws IOException {
+
+        }
+
+        @Override
+        public void onError(AsyncEvent event) throws IOException {
+
+        }
+
+        @Override
+        public void onStartAsync(AsyncEvent event) throws IOException {
+            TestListener.addMessage("onStartAsync");
+        }
     }
 }

@@ -128,12 +128,9 @@ public class PushPromisesTestCase {
     }
 
     private PushCallback createPushCallback(final Map<String, ClientResponse> responses, final CountDownLatch latch) {
-        return new PushCallback() {
-            @Override
-            public boolean handlePush(ClientExchange originalRequest, ClientExchange pushedRequest) {
-                pushedRequest.setResponseListener(new ResponseListener(responses, latch));
-                return true;
-            }
+        return (originalRequest, pushedRequest) -> {
+            pushedRequest.setResponseListener(new ResponseListener(responses, latch));
+            return true;
         };
     }
 
@@ -198,13 +195,10 @@ public class PushPromisesTestCase {
         final ClientConnection connection = client.connect(uri, worker, new UndertowXnioSsl(worker.getXnio(), OptionMap.EMPTY, DefaultServer.getClientSSLContext()), DefaultServer.getBufferPool(), OptionMap.create(UndertowOptions.ENABLE_HTTP2, true))
                 .get();
         try {
-            connection.getIoThread().execute(new Runnable() {
-                @Override
-                public void run() {
-                    final ClientRequest request = new ClientRequest().setMethod(Methods.GET).setPath("/push-example/index.html");
-                    request.getRequestHeaders().put(Headers.HOST, DefaultServer.getHostAddress());
-                    connection.sendRequest(request, createClientCallback(responses, latch));
-                }
+            connection.getIoThread().execute(() -> {
+                final ClientRequest request = new ClientRequest().setMethod(Methods.GET).setPath("/push-example/index.html");
+                request.getRequestHeaders().put(Headers.HOST, DefaultServer.getHostAddress());
+                connection.sendRequest(request, createClientCallback(responses, latch));
             });
             latch.await(10, TimeUnit.SECONDS);
             Assert.assertEquals(3, responses.size());

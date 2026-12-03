@@ -23,9 +23,6 @@ import java.io.IOException;
 import jakarta.servlet.ServletException;
 
 import io.undertow.io.IoCallback;
-import io.undertow.server.HandlerWrapper;
-import io.undertow.server.HttpHandler;
-import io.undertow.server.HttpServerExchange;
 import io.undertow.server.handlers.PathHandler;
 import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.DeploymentManager;
@@ -70,20 +67,14 @@ public class BypassServletTestCase {
                                 .addInitParam(MessageServlet.MESSAGE, "This is a servlet")
                 )
                 .addListener(new ListenerInfo(TestListener.class))
-                .addInitialHandlerChainWrapper(new HandlerWrapper() {
-                    @Override
-                    public HttpHandler wrap(final HttpHandler handler) {
-                        return new HttpHandler() {
-                            @Override
-                            public void handleRequest(final HttpServerExchange exchange) throws Exception {
+                .addInitialHandlerChainWrapper((handler) -> {
+                        return (exchange) -> {
                                 if (exchange.getRelativePath().equals("/async")) {
                                     exchange.getResponseSender().send("This is not a servlet", IoCallback.END_EXCHANGE);
                                 } else {
                                     handler.handleRequest(exchange);
                                 }
-                            }
-                        };
-                    }
+                            };
                 });
 
         DeploymentManager manager = container.addDeployment(builder);

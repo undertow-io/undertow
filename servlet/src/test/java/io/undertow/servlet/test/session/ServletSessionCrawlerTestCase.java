@@ -75,27 +75,7 @@ public class ServletSessionCrawlerTestCase {
         DefaultServer.setRootHandler(pathHandler);
         TestHttpClient client = new TestHttpClient();
 
-        client.setCookieStore(new CookieStore() {
-            @Override
-            public void addCookie(Cookie cookie) {
-
-            }
-
-            @Override
-            public List<Cookie> getCookies() {
-                return Collections.EMPTY_LIST;
-            }
-
-            @Override
-            public boolean clearExpired(Date date) {
-                return false;
-            }
-
-            @Override
-            public void clear() {
-
-            }
-        });
+        client.setCookieStore(new ServletSessionCrawlerCookieStore());
         try {
             HttpGet get = new HttpGet(DefaultServer.getDefaultServerURL() + "/servletContext/aa/b");
             get.addHeader(Headers.USER_AGENT_STRING, "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)");
@@ -116,6 +96,28 @@ public class ServletSessionCrawlerTestCase {
 
         } finally {
             client.getConnectionManager().shutdown();
+        }
+    }
+
+    private class ServletSessionCrawlerCookieStore implements CookieStore {
+        @Override
+        public void addCookie(Cookie cookie) {
+
+        }
+
+        @Override
+        public List<Cookie> getCookies() {
+            return Collections.EMPTY_LIST;
+        }
+
+        @Override
+        public boolean clearExpired(Date date) {
+            return false;
+        }
+
+        @Override
+        public void clear() {
+
         }
     }
 }

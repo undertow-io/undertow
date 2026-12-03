@@ -78,14 +78,11 @@ public class AsyncOutputStreamServlet extends HttpServlet {
         outputStream.setWriteListener(offIoThread ? new WriteListener() {
             @Override
             public void onWritePossible() throws IOException {
-                context.start(new Runnable() {
-                    @Override
-                    public void run() {
-                        try {
-                            listener.onWritePossible();
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        }
+                context.start(() -> {
+                    try {
+                        listener.onWritePossible();
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
                     }
                 });
             }

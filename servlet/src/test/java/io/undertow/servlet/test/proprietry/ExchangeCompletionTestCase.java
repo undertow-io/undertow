@@ -3,8 +3,6 @@ package io.undertow.servlet.test.proprietry;
 import static org.junit.Assert.assertEquals;
 
 import io.undertow.server.ExchangeCompletionListener;
-import io.undertow.server.HandlerWrapper;
-import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
 import io.undertow.server.handlers.PathHandler;
 import io.undertow.servlet.api.DeploymentInfo;
@@ -61,12 +59,8 @@ public class ExchangeCompletionTestCase {
                                 .addInitParam(IgnoresRequestAndSetsAttributeServlet.ATTRIBUTE_KEY, AN_ATTRIBUTE)
                                 .addInitParam(IgnoresRequestAndSetsAttributeServlet.ATTRIBUTE_VALUE, A_VALUE)
                                 .setAsyncSupported(true))
-                .addInitialHandlerChainWrapper(new HandlerWrapper() {
-                    @Override
-                    public HttpHandler wrap(final HttpHandler handler) {
-                        return new HttpHandler() {
-                            @Override
-                            public void handleRequest(final HttpServerExchange exchange) throws Exception {
+                .addInitialHandlerChainWrapper((handler) -> {
+                        return (exchange) -> {
                                 exchange.addExchangeCompleteListener(new ExchangeCompletionListener() {
                                     @Override
                                     public void exchangeEvent(HttpServerExchange exchange, NextListener nextListener) {
@@ -85,9 +79,7 @@ public class ExchangeCompletionTestCase {
                                 });
 
                                 handler.handleRequest(exchange);
-                            }
                         };
-                    }
                 });
 
         DeploymentManager manager = container.addDeployment(builder);

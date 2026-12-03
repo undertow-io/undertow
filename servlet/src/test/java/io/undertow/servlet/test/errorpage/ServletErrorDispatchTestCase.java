@@ -84,13 +84,7 @@ public class ServletErrorDispatchTestCase {
     public void testSimpleHttpServlet() throws IOException, URISyntaxException {
         TestHttpClient client = new TestHttpClient();
         try {
-            HttpRequestBase base = new HttpRequestBase() {
-
-                @Override
-                public String getMethod() {
-                    return "CONNECT";
-                }
-            };
+            HttpRequestBase base = new ServletErrorDispatchHttpRequest();
             base.setURI(new URI(DefaultServer.getDefaultServerURL() + "/servletContext/bob.jsp"));
             HttpResponse result = client.execute(base);
             Assert.assertEquals(StatusCodes.METHOD_NOT_ALLOWED, result.getStatusLine().getStatusCode());
@@ -124,5 +118,12 @@ public class ServletErrorDispatchTestCase {
             resp.sendError(FAIL_CODE_IN_A_GOOD_WAY, FAIL_IN_CORRECT_WAY);
         }
 
+    }
+
+    private class ServletErrorDispatchHttpRequest extends HttpRequestBase {
+        @Override
+        public String getMethod() {
+            return "CONNECT";
+        }
     }
 }

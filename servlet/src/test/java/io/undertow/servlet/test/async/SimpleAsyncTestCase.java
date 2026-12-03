@@ -18,8 +18,6 @@
 
 package io.undertow.servlet.test.async;
 
-import io.undertow.servlet.ServletExtension;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.ErrorPage;
 import io.undertow.servlet.api.ServletStackTraces;
 import io.undertow.servlet.api.ThreadSetupHandler;
@@ -41,7 +39,6 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import java.io.IOException;
 import java.text.ParseException;
@@ -74,13 +71,10 @@ public class SimpleAsyncTestCase {
 
     @BeforeClass
     public static void setup() throws ServletException {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-            @Override
-            public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
                 deploymentInfo.setServletStackTraces(ServletStackTraces.NONE);
                 deploymentInfo.addErrorPages(new ErrorPage("/500", StatusCodes.INTERNAL_SERVER_ERROR));
                 deploymentInfo.addThreadSetupAction(new SimpleDateThreadSetupHandler());
-            }
         },
                 servlet("messageServlet", MessageServlet.class)
                         .addInitParam(MessageServlet.MESSAGE, HELLO_WORLD)

@@ -18,8 +18,6 @@
 
 package io.undertow.servlet.test.spec;
 
-import io.undertow.servlet.ServletExtension;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.ServletInfo;
 import io.undertow.servlet.test.util.DeploymentUtils;
 import io.undertow.testutils.DefaultServer;
@@ -29,7 +27,6 @@ import org.junit.runner.RunWith;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.FilterConfig;
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
 import jakarta.servlet.ServletResponse;
@@ -76,17 +73,14 @@ public class FilterMappingTestCase {
      * Registers a servlet with two filters, one mapped by servlet name and one mapped by url pattern
      */
     private void setupServlet() {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-                                         @Override
-                                         public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
-                                             servletContext
-                                                     .addFilter("MyFilter1", filterMappedByServletName)
-                                                     .addMappingForServletNames(null, false, SERVLET);
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
+                                        servletContext
+                                                .addFilter("MyFilter1", filterMappedByServletName)
+                                                .addMappingForServletNames(null, false, SERVLET);
 
-                                             servletContext
-                                                     .addFilter("MyFilter2", filterMappedByUrlPattern)
-                                                     .addMappingForUrlPatterns(null, false, "/");
-                                         }
+                                        servletContext
+                                                .addFilter("MyFilter2", filterMappedByUrlPattern)
+                                                .addMappingForUrlPatterns(null, false, "/");
                                      },
                 new ServletInfo(SERVLET, NullServlet.class)
                         .addMapping("/" + SERVLET));

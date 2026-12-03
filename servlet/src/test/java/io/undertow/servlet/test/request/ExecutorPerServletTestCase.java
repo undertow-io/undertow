@@ -86,22 +86,19 @@ public class ExecutorPerServletTestCase {
 
             final List<Future<?>> futures = new ArrayList<>();
             for (int i = 0; i < NUM_THREADS; ++i) {
-                futures.add(executor.submit(new Runnable() {
-                    @Override
-                    public void run() {
-                        TestHttpClient client = new TestHttpClient();
-                        try {
-                            for (int i = 0; i < NUM_REQUESTS; ++i) {
-                                HttpGet get = new HttpGet(DefaultServer.getDefaultServerURL() + "/servletContext" + path);
-                                HttpResponse result = client.execute(get);
-                                Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
-                                final String response = HttpClientUtils.readResponse(result);
-                            }
-                        } catch (IOException e) {
-                            throw new RuntimeException(e);
-                        } finally {
-                            client.getConnectionManager().shutdown();
+                futures.add(executor.submit(() -> {
+                    TestHttpClient client = new TestHttpClient();
+                    try {
+                        for (int j = 0; j < NUM_REQUESTS; ++j) {
+                            HttpGet get = new HttpGet(DefaultServer.getDefaultServerURL() + "/servletContext" + path);
+                            HttpResponse result = client.execute(get);
+                            Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
+                            final String response = HttpClientUtils.readResponse(result);
                         }
+                    } catch (IOException e) {
+                        throw new RuntimeException(e);
+                    } finally {
+                        client.getConnectionManager().shutdown();
                     }
                 }));
             }

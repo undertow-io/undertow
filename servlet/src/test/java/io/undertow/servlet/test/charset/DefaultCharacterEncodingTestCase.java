@@ -18,9 +18,7 @@
 
 package io.undertow.servlet.test.charset;
 
-import io.undertow.servlet.ServletExtension;
 import io.undertow.servlet.Servlets;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.test.util.DeploymentUtils;
 import io.undertow.testutils.DefaultServer;
 import io.undertow.testutils.HttpClientUtils;
@@ -49,13 +47,10 @@ import java.util.regex.Pattern;
 public class DefaultCharacterEncodingTestCase {
 
     private void setup(final String defaultEncoding) throws ServletException {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-                                         @Override
-                                         public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
-                                             if (defaultEncoding != null) {
-                                                 deploymentInfo.setDefaultEncoding(defaultEncoding);
-                                             }
-                                         }
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
+                                        if (defaultEncoding != null) {
+                                            deploymentInfo.setDefaultEncoding(defaultEncoding);
+                                        }
                                      },
                 Servlets.servlet("servlet", DefaultCharacterEncodingServlet.class)
                         .addMapping("/"));
@@ -83,12 +78,9 @@ public class DefaultCharacterEncodingTestCase {
     private void testServletContextCharacterEncoding(final String requestCharacterEncoding, final String responseCharacterEncoding,
                                                      final String defaultContainerLevelEncoding, final String body)
             throws IOException, ServletException {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-                                         @Override
-                                         public void handleDeployment(final DeploymentInfo deploymentInfo, final ServletContext servletContext) {
-                                             servletContext.setRequestCharacterEncoding(requestCharacterEncoding);
-                                             servletContext.setResponseCharacterEncoding(responseCharacterEncoding);
-                                         }
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
+                                        servletContext.setRequestCharacterEncoding(requestCharacterEncoding);
+                                        servletContext.setResponseCharacterEncoding(responseCharacterEncoding);
                                      },
                 Servlets.servlet("servlet", DefaultCharacterEncodingServlet.class).addMapping("/"));
         TestHttpClient client = new TestHttpClient();

@@ -49,21 +49,8 @@ public class ServletOutputStreamClosureTestCase {
     public void testFlushAfterContentLengthReached() throws IOException {
         AtomicReference<Throwable> thrown = new AtomicReference<>();
         DeploymentUtils.setupServlet(
-                new ServletInfo("servlet", HttpServlet.class, new ImmediateInstanceFactory<HttpServlet>(new HttpServlet() {
-                    @Override
-                    protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-                        resp.setHeader(Headers.CONTENT_LENGTH_STRING, "1");
-                        try {
-                            ServletOutputStream out = resp.getOutputStream();
-                            out.write(65);
-                            out.flush();
-                            out.close();
-                        } catch (Throwable t) {
-                            thrown.set(t);
-                            throw t;
-                        }
-                    }
-                })).addMapping("/*"));
+                new ServletInfo("servlet", HttpServlet.class,
+                new ImmediateInstanceFactory<HttpServlet>(new FlushAfterContentLengthReachedHttpServlet(thrown))).addMapping("/*"));
         makeSuccessfulRequest("A");
         Throwable maybeFailure = thrown.get();
         if (maybeFailure != null) {
@@ -71,28 +58,55 @@ public class ServletOutputStreamClosureTestCase {
         }
     }
 
+    private class FlushAfterContentLengthReachedHttpServlet extends HttpServlet {
+        private AtomicReference<Throwable> thrown;
+        FlushAfterContentLengthReachedHttpServlet(AtomicReference<Throwable> thrown) {
+            this.thrown = thrown;
+        }
+        @Override
+        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            resp.setHeader(Headers.CONTENT_LENGTH_STRING, "1");
+            try {
+                ServletOutputStream out = resp.getOutputStream();
+                out.write(65);
+                out.flush();
+                out.close();
+            } catch (Throwable t) {
+                thrown.set(t);
+                throw t;
+            }
+        }
+    }
+
     @Test
     public void testFlushAfterClose() throws IOException {
         AtomicReference<Throwable> thrown = new AtomicReference<>();
         DeploymentUtils.setupServlet(
-                new ServletInfo("servlet", HttpServlet.class, new ImmediateInstanceFactory<HttpServlet>(new HttpServlet() {
-                    @Override
-                    protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-                        try {
-                            ServletOutputStream out = resp.getOutputStream();
-                            out.write(65);
-                            out.close();
-                            out.flush();
-                        } catch (Throwable t) {
-                            thrown.set(t);
-                            throw t;
-                        }
-                    }
-                })).addMapping("/*"));
+                new ServletInfo("servlet", HttpServlet.class,
+                new ImmediateInstanceFactory<HttpServlet>(new FlushAfterCloseHttpServlet(thrown))).addMapping("/*"));
         makeSuccessfulRequest("A");
         Throwable maybeFailure = thrown.get();
         if (maybeFailure != null) {
             throw new AssertionError("Unexpected failure", maybeFailure);
+        }
+    }
+
+    private class FlushAfterCloseHttpServlet extends HttpServlet {
+        AtomicReference<Throwable> thrown;
+        FlushAfterCloseHttpServlet(AtomicReference<Throwable> thrown) {
+            this.thrown = thrown;
+        }
+        @Override
+        protected void service(HttpServletRequest req, HttpServletResponse resp) throws IOException {
+            try {
+                ServletOutputStream out = resp.getOutputStream();
+                out.write(65);
+                out.close();
+                out.flush();
+            } catch (Throwable t) {
+                thrown.set(t);
+                throw t;
+            }
         }
     }
 
