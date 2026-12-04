@@ -105,10 +105,9 @@ public class ChunkedStreamSourceConduit extends AbstractStreamSourceConduit<Stre
 
     private class MaxEntitySizeChecker implements BytesCounter<IOException> {
 
-        private long remainingAllowed;
+        private long totalRead;
 
         private MaxEntitySizeChecker(final long maxEntitySize) {
-            this.remainingAllowed = maxEntitySize;
         }
 
         @Override
@@ -118,8 +117,16 @@ public class ChunkedStreamSourceConduit extends AbstractStreamSourceConduit<Stre
 
         @Override
         public void add(final long bytesRead) throws IOException {
-            if (remainingAllowed < 0) return; // not configured for checking
-            if (remainingAllowed < bytesRead) {
+            // Resolve the limit from the exchange on every read, exactly as
+            // FixedLengthStreamSourceConduit does: the exchange limit can be
+            // raised or lowered after this conduit is constructed (e.g. the
+            // multipart parser installs MULTIPART_MAX_ENTITY_SIZE when the
+            // general MAX_ENTITY_SIZE is unbounded), and a value captured at
+            // construction time silently leaves chunked bodies unenforced.
+            final long maxEntitySize = getMaxEntitySize(exchange);
+            if (maxEntitySize < 0) return; // not configured for checking
+            totalRead += bytesRead;
+            if (totalRead > maxEntitySize) {
                 Connectors.terminateRequest(exchange);
                 closed = true;
                 exchange.setPersistent(false);
@@ -128,7 +135,6 @@ public class ChunkedStreamSourceConduit extends AbstractStreamSourceConduit<Stre
                 e.printStackTrace(System.err);
                 throw e;
             }
-            remainingAllowed -= bytesRead;
         }
     }
 
