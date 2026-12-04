@@ -34,9 +34,7 @@ public class AnotherAsyncServlet extends HttpServlet {
     @Override
     protected void doGet(final HttpServletRequest req, final HttpServletResponse resp) throws ServletException, IOException {
         final AsyncContext ctx = req.startAsync();
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
+        Thread t = new Thread(() -> {
                 try {
                     Thread.sleep(100);
                     resp.setContentType("text/plain");
@@ -45,7 +43,6 @@ public class AnotherAsyncServlet extends HttpServlet {
                 } catch (Exception e) {
                     throw new RuntimeException(e);
                 }
-            }
         });
         t.start();
     }

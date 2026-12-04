@@ -34,17 +34,14 @@ public class AnotherAsyncServlet extends HttpServlet {
     @Override
     protected void doGet(final HttpServletRequest req, final HttpServletResponse resp) throws ServletException, IOException {
         final AsyncContext ctx = req.startAsync();
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Thread.sleep(100);
-                    resp.setContentType("text/plain");
-                    resp.getWriter().write(AnotherAsyncServlet.class.getSimpleName());
-                    ctx.complete();
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
+        Thread t = new Thread(() -> {
+            try {
+                Thread.sleep(100);
+                resp.setContentType("text/plain");
+                resp.getWriter().write(AnotherAsyncServlet.class.getSimpleName());
+                ctx.complete();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
             }
         });
         t.start();

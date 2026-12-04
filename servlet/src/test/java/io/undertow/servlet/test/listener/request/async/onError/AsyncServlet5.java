@@ -55,19 +55,16 @@ public class AsyncServlet5 extends HttpServlet {
                 latch.countDown();
             }
         });
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                final ScheduledFuture<?> scheduledFuture = executorService.scheduleAtFixedRate(new Job(ctx), 0, 1, SECONDS);
-                try {
-                    latch.await(11, SECONDS);
-                } catch (InterruptedException e) {
-                    // TODO Auto-generated catch block
-                    e.printStackTrace();
-                }
-                scheduledFuture.cancel(true);
-                ctx.complete();
+        Thread t = new Thread(() -> {
+            final ScheduledFuture<?> scheduledFuture = executorService.scheduleAtFixedRate(new Job(ctx), 0, 1, SECONDS);
+            try {
+                latch.await(11, SECONDS);
+            } catch (InterruptedException e) {
+                // TODO Auto-generated catch block
+                e.printStackTrace();
             }
+            scheduledFuture.cancel(true);
+            ctx.complete();
         });
         t.start();
     }

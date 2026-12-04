@@ -25,7 +25,6 @@ import org.junit.Test;
 
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
 import java.util.ServiceLoader;
@@ -49,11 +48,8 @@ public class HandlerListingTestCase {
         for (HandlerBuilder i : ServiceLoader.load(HandlerBuilder.class, getClass().getClassLoader())) {
             builds.add(i);
         }
-        Collections.sort(builds, new Comparator<HandlerBuilder>() {
-            @Override
-            public int compare(HandlerBuilder o1, HandlerBuilder o2) {
+        Collections.sort(builds, (HandlerBuilder o1, HandlerBuilder o2) -> {
                 return o1.name().compareTo(o2.name());
-            }
         });
         for (HandlerBuilder handler : builds) {
             out.print("|" + handler.name());
@@ -108,11 +104,8 @@ public class HandlerListingTestCase {
         for (PredicateBuilder i : ServiceLoader.load(PredicateBuilder.class, getClass().getClassLoader())) {
             builds.add(i);
         }
-        Collections.sort(builds, new Comparator<PredicateBuilder>() {
-            @Override
-            public int compare(PredicateBuilder o1, PredicateBuilder o2) {
+        Collections.sort(builds, (PredicateBuilder o1, PredicateBuilder o2) -> {
                 return o1.name().compareTo(o2.name());
-            }
         });
         for (PredicateBuilder handler : builds) {
             out.print("|" + handler.name());

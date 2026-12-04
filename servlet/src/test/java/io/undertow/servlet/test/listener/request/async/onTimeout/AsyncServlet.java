@@ -36,14 +36,11 @@ public class AsyncServlet extends HttpServlet {
         AsyncContext ctx = req.startAsync();
         ctx.setTimeout(100L); // make the request timeout
         ctx.addListener(new SimpleAsyncListener());
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Thread.sleep(2000L);
-                } catch (InterruptedException e) {
-                    throw new RuntimeException(e);
-                }
+        Thread t = new Thread(() -> {
+            try {
+                Thread.sleep(2000L);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
             }
         });
         t.start();

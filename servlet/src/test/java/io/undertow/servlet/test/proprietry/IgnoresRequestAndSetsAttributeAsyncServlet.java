@@ -27,15 +27,12 @@ public class IgnoresRequestAndSetsAttributeAsyncServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         req.setAttribute(attributeKey, attributeValue);
         final AsyncContext ctx = req.startAsync();
-        Thread t = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    Thread.sleep(100);
-                    ctx.complete();
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
+        Thread t = new Thread(() -> {
+            try {
+                Thread.sleep(100);
+                ctx.complete();
+            } catch (Exception e) {
+                throw new RuntimeException(e);
             }
         });
         t.start();

@@ -31,14 +31,11 @@ import org.junit.runner.RunWith;
 
 import io.undertow.server.handlers.PathHandler;
 import io.undertow.server.session.InMemorySessionManager;
-import io.undertow.server.session.SessionManager;
-import io.undertow.servlet.api.Deployment;
 import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.DeploymentManager;
 import io.undertow.servlet.api.ServletContainer;
 import io.undertow.servlet.api.ServletInfo;
 import io.undertow.servlet.api.ServletSessionConfig;
-import io.undertow.servlet.api.SessionManagerFactory;
 import io.undertow.servlet.test.SimpleServletTestCase;
 import io.undertow.servlet.test.util.TestClassIntrospector;
 import io.undertow.testutils.DefaultServer;
@@ -80,12 +77,9 @@ public class CrossContextServletBrokenSessionFactoryTestCase {
                 .setContextPath("/" + name)
                 .setClassIntrospecter(TestClassIntrospector.INSTANCE)
                 .setDeploymentName(name + ".war")
-                .setSessionManagerFactory(new SessionManagerFactory() {
-                    @Override
-                    public SessionManager createSessionManager(Deployment deployment) {
+                .setSessionManagerFactory((deployment) -> {
                         // mimic broken session factory for all deployments except first
                         return "1".equals(name) ? sessionManager : null;
-                    }
                 })
                 .setDefaultSessionTimeout(1 /*second*/)
                 .setServletSessionConfig(new ServletSessionConfig().setPath("/"))

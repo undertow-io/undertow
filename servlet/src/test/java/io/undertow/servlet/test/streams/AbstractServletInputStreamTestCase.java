@@ -259,31 +259,28 @@ public abstract class AbstractServletInputStreamTestCase {
         byte[] messageBytes = message.getBytes();
         try {
             ExecutorService executorService = Executors.newFixedThreadPool(concurrency);
-            Callable task = new Callable<Void>() {
-                @Override
-                public Void call() throws Exception {
-                    String uri = getBaseUrl() + "/servletContext/" + url;
-                    HttpPost post = new HttpPost(uri);
-                    if (preamble && !message.isEmpty()) {
-                        post.addHeader("preamble", Integer.toString(message.length() / 2));
-                    }
-                    if (offIOThread) {
-                        post.addHeader("offIoThread", "true");
-                    }
-                    post.setEntity(new InputStreamEntity(
-                            // Server should wait for events from the client
-                            new RateLimitedInputStream(new ByteArrayInputStream(messageBytes))));
-                    CloseableHttpResponse result = client.execute(post);
-                    try {
-                        Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
-                        final String response = HttpClientUtils.readResponse(result);
-                        Assert.assertEquals(message.length(), response.length());
-                        Assert.assertEquals(message, response);
-                    } finally {
-                        result.close();
-                    }
-                    return null;
+            Callable task = () -> {
+                String uri = getBaseUrl() + "/servletContext/" + url;
+                HttpPost post = new HttpPost(uri);
+                if (preamble && !message.isEmpty()) {
+                    post.addHeader("preamble", Integer.toString(message.length() / 2));
                 }
+                if (offIOThread) {
+                    post.addHeader("offIoThread", "true");
+                }
+                post.setEntity(new InputStreamEntity(
+                        // Server should wait for events from the client
+                        new RateLimitedInputStream(new ByteArrayInputStream(messageBytes))));
+                CloseableHttpResponse result = client.execute(post);
+                try {
+                    Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
+                    final String response = HttpClientUtils.readResponse(result);
+                    Assert.assertEquals(message.length(), response.length());
+                    Assert.assertEquals(message, response);
+                } finally {
+                    result.close();
+                }
+                return null;
             };
             List<Future<?>> results = new ArrayList<>();
             for (int i = 0; i < concurrency * 5; i++) {

@@ -70,13 +70,9 @@ public class DispatcherForwardTestCase {
     private static volatile CountDownLatch latch = new CountDownLatch(1);
 
 
-    private static final AccessLogReceiver RECEIVER = new AccessLogReceiver() {
-
-        @Override
-        public void logMessage(final String msg) {
-            message = msg;
-            latch.countDown();
-        }
+    private static final AccessLogReceiver RECEIVER = (msg) -> {
+        message = msg;
+        latch.countDown();
     };
 
     @BeforeClass

@@ -36,34 +36,33 @@ public class OnCompleteServlet extends HttpServlet {
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
         final AsyncContext ctx = req.startAsync();
-        ctx.addListener(new AsyncListener() {
-            @Override
-            public void onComplete(AsyncEvent event) throws IOException {
-                QUEUE.add("onComplete");
-            }
-
-            @Override
-            public void onTimeout(AsyncEvent event) throws IOException {
-                QUEUE.add("onTimeout");
-            }
-
-            @Override
-            public void onError(AsyncEvent event) throws IOException {
-                QUEUE.add("onError");
-
-            }
-
-            @Override
-            public void onStartAsync(AsyncEvent event) throws IOException {
-                QUEUE.add("onStartAsync");
-            }
-        });
-        Thread thread = new Thread(new Runnable() {
-            @Override
-            public void run() {
-                ctx.dispatch("/message");
-            }
+        ctx.addListener(new OnCompleteServletAsyncListener());
+        Thread thread = new Thread(() -> {
+            ctx.dispatch("/message");
         });
         thread.start();
+    }
+
+    private class OnCompleteServletAsyncListener implements AsyncListener {
+        @Override
+        public void onComplete(AsyncEvent event) throws IOException {
+            QUEUE.add("onComplete");
+        }
+
+        @Override
+        public void onTimeout(AsyncEvent event) throws IOException {
+            QUEUE.add("onTimeout");
+        }
+
+        @Override
+        public void onError(AsyncEvent event) throws IOException {
+            QUEUE.add("onError");
+
+        }
+
+        @Override
+        public void onStartAsync(AsyncEvent event) throws IOException {
+            QUEUE.add("onStartAsync");
+        }
     }
 }

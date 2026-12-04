@@ -19,9 +19,7 @@
 package io.undertow.servlet.test.multipart;
 
 import io.undertow.UndertowOptions;
-import io.undertow.servlet.ServletExtension;
 import io.undertow.servlet.Servlets;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.LoggingExceptionHandler;
 import io.undertow.servlet.test.util.DeploymentUtils;
 import io.undertow.testutils.DefaultServer;
@@ -29,7 +27,6 @@ import io.undertow.testutils.HttpClientUtils;
 import io.undertow.testutils.ProxyIgnore;
 import io.undertow.testutils.TestHttpClient;
 import io.undertow.util.StatusCodes;
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.HttpPost;
@@ -62,13 +59,9 @@ public class MultiPartTestCase {
 
     @BeforeClass
     public static void setup() throws ServletException {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-            @Override
-            public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
                 deploymentInfo.addListener(Servlets.listener(AddMultipartServetListener.class));
                 deploymentInfo.setExceptionHandler(LoggingExceptionHandler.builder().add(RuntimeException.class, "io.undertow", Logger.Level.DEBUG).build());
-
-            }
         },
                 servlet("mp0", MultiPartServlet.class)
                         .addMapping("/0"),

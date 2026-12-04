@@ -138,27 +138,7 @@ public class ServletSessionTestCase {
     @Test
     public void testSessionConfigNoCookies() throws IOException {
         TestHttpClient client = new TestHttpClient();
-        client.setCookieStore(new CookieStore() {
-            @Override
-            public void addCookie(Cookie cookie) {
-
-            }
-
-            @Override
-            public List<Cookie> getCookies() {
-                return Collections.EMPTY_LIST;
-            }
-
-            @Override
-            public boolean clearExpired(Date date) {
-                return false;
-            }
-
-            @Override
-            public void clear() {
-
-            }
-        });
+        client.setCookieStore(new ServletSessionCookieStore());
         try {
             HttpResponse result = client.execute(new HttpGet(DefaultServer.getDefaultServerURL() + "/servletContext/aa/b;foo=bar"));
             Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
@@ -183,4 +163,25 @@ public class ServletSessionTestCase {
         }
     }
 
+    private class ServletSessionCookieStore implements CookieStore {
+        @Override
+        public void addCookie(Cookie cookie) {
+
+        }
+
+        @Override
+        public List<Cookie> getCookies() {
+            return Collections.EMPTY_LIST;
+        }
+
+        @Override
+        public boolean clearExpired(Date date) {
+            return false;
+        }
+
+        @Override
+        public void clear() {
+
+        }
+    }
 }

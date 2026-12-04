@@ -100,11 +100,8 @@ public class AsyncInputStreamServlet extends HttpServlet {
         @Override
         public void onDataAvailable() throws IOException {
             if (offIoThread) {
-                context.start(new Runnable() {
-                    @Override
-                    public void run() {
-                        doOnDataAvailable();
-                    }
+                context.start(() -> {
+                    doOnDataAvailable();
                 });
             } else {
                 doOnDataAvailable();
@@ -135,15 +132,11 @@ public class AsyncInputStreamServlet extends HttpServlet {
         public synchronized void onAllDataRead() throws IOException {
             done = true;
             if(offIoThread) {
-                context.start(new Runnable() {
-                    @Override
-                    public void run() {
-
-                        try {
-                            onWritePossible();
-                        } catch (IOException e) {
-                            e.printStackTrace();
-                        }
+                context.start(() -> {
+                    try {
+                        onWritePossible();
+                    } catch (IOException e) {
+                        e.printStackTrace();
                     }
                 });
             } else {

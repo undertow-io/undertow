@@ -18,10 +18,6 @@
 
 package io.undertow.servlet.test.compat.rewrite;
 
-import io.undertow.server.HandlerWrapper;
-import io.undertow.server.HttpHandler;
-import io.undertow.servlet.ServletExtension;
-import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.ServletInfo;
 import io.undertow.servlet.compat.rewrite.RewriteConfig;
 import io.undertow.servlet.compat.rewrite.RewriteConfigFactory;
@@ -39,7 +35,6 @@ import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import jakarta.servlet.ServletContext;
 import jakarta.servlet.ServletException;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -52,20 +47,13 @@ public class RewriteTestCase {
 
     @BeforeClass
     public static void setup() throws ServletException {
-        DeploymentUtils.setupServlet(new ServletExtension() {
-                                         @Override
-                                         public void handleDeployment(DeploymentInfo deploymentInfo, ServletContext servletContext) {
-                                             deploymentInfo.addOuterHandlerChainWrapper(new HandlerWrapper() {
-                                                 @Override
-                                                 public HttpHandler wrap(HttpHandler handler) {
+        DeploymentUtils.setupServlet((deploymentInfo, servletContext) -> {
+                                        deploymentInfo.addOuterHandlerChainWrapper((handler) -> {
+                                                byte[] data = "RewriteRule /foo1 /bar1".getBytes(StandardCharsets.UTF_8);
+                                                RewriteConfig config = RewriteConfigFactory.build(new ByteArrayInputStream(data));
 
-                                                     byte[] data = "RewriteRule /foo1 /bar1".getBytes(StandardCharsets.UTF_8);
-                                                     RewriteConfig config = RewriteConfigFactory.build(new ByteArrayInputStream(data));
-
-                                                     return new RewriteHandler(config, handler);
-                                                 }
-                                             });
-                                         }
+                                                return new RewriteHandler(config, handler);
+                                        });
                                      },
                 new ServletInfo("fooServlet", PathTestServlet.class).addMapping("/bar1")
         );
