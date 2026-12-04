@@ -457,8 +457,7 @@ public class SimpleParserTestCase {
         RequestState context = new RequestState();
         HttpServerExchange result = new HttpServerExchange(null);
         OptionMap.Builder builder = OptionMap.builder()
-                .set(UndertowOptions.ALLOW_ENCODED_SLASH, true)
-                .set(UndertowOptions.ALLOW_ID_LESS_MATRIX_PARAMETERS, true);
+                .set(UndertowOptions.ALLOW_ENCODED_SLASH, true);
         RequestParser.instance(builder.getMap()).handle(ByteBuffer.wrap(in), context, result);
         Assert.assertSame(Methods.GET, result.getRequestMethod());
         Assert.assertEquals("http://localhost:7777/route/v1/driving/13.388860,52.517037;13.397634,52.529407,111;13.428555,52.523219,222", result.getRequestURI());
