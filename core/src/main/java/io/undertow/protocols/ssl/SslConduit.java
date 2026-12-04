@@ -24,6 +24,7 @@ import java.nio.ByteBuffer;
 import java.nio.channels.ClosedChannelException;
 import java.nio.channels.FileChannel;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
@@ -540,6 +541,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
         if(allAreSet(state, FLAG_WRITE_SHUTDOWN)) {
             if(allAreClear(state, FLAG_ENGINE_OUTBOUND_SHUTDOWN)) {
                 state |= FLAG_ENGINE_OUTBOUND_SHUTDOWN;
+                UndertowLogger.SSL_LOGGER.debugf("Invoking closeOutbound on SSL engine while flushing %s", this);
                 engine.closeOutbound();
                 doWrap(null, 0, 0);
                 if(wrappedData != null) {
@@ -612,6 +614,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
         }
         boolean runListener = isWriteResumed() && anyAreSet(state, FLAG_CLOSED);
         connection.writeClosed();
+        UndertowLogger.SSL_LOGGER.debugf("Invoking closeOutbound on SSL engine as the write side of %s is closed", this);
         engine.closeOutbound();
         state |= FLAG_WRITE_CLOSED | FLAG_ENGINE_OUTBOUND_SHUTDOWN;
         if(anyAreSet(state, FLAG_READ_CLOSED)) {
@@ -635,8 +638,10 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
         connection.readClosed();
 
         try {
+            UndertowLogger.SSL_LOGGER.debugf("Invoking closeInbound on SSL engine as the read side of %s is closed", this);
             engine.closeInbound();
         } catch (SSLException e) {
+            UndertowLogger.SSL_LOGGER.debugf(e, "closeInbound failed on %s", this);
             UndertowLogger.REQUEST_IO_LOGGER.trace("Exception closing read side of SSL channel", e);
             if(allAreClear(state, FLAG_WRITE_CLOSED) && isWriteResumed()) {
                 runWriteListener();
@@ -656,6 +661,10 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
     }
 
     public void startHandshake() throws SSLException {
+        if (UndertowLogger.SSL_LOGGER.isDebugEnabled()) {
+            UndertowLogger.SSL_LOGGER.debugf("Invoking beginHandshake on SSL engine for %s, clientMode=%s, enabledProtocols=%s",
+                    this, engine.getUseClientMode(), Arrays.toString(engine.getEnabledProtocols()));
+        }
         state |= FLAG_READ_REQUIRES_WRITE;
         engine.beginHandshake();
     }
@@ -671,6 +680,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
      * @throws IOException
      */
     private void doHandshake() throws IOException {
+        UndertowLogger.SSL_LOGGER.debugf("Forcing handshake to continue on %s", this);
         doUnwrap(null, 0, 0);
         doWrap(null, 0, 0);
     }
@@ -691,6 +701,10 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
         SSLEngineResult result;
         do {
             result = engine.unwrap(src, dsts, off, len);
+            if (UndertowLogger.SSL_LOGGER.isDebugEnabled()) {
+                UndertowLogger.SSL_LOGGER.debugf("Invoked unwrap on SSL engine for %s, result: %s", this, describe(result));
+                UndertowLogger.SSL_LOGGER.tracef("Source buffer after unwrap on %s: %s", this, src);
+            }
             bytesProduced.add(result.bytesProduced() > 0);
         } while (result.getHandshakeStatus() == SSLEngineResult.HandshakeStatus.NEED_UNWRAP
                 && result.getStatus() == SSLEngineResult.Status.OK && src.hasRemaining());
@@ -712,6 +726,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
             throw new ClosedChannelException();
         }
         if(outstandingTasks > 0) {
+            UndertowLogger.SSL_LOGGER.debugf("Not unwrapping on %s, waiting on delegated tasks to complete", this);
             return 0;
         }
         if(anyAreSet(state, FLAG_READ_REQUIRES_WRITE)) {
@@ -755,6 +770,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
                 }
                 dataToUnwrap.getBuffer().flip();
                 if (res == -1) {
+                    UndertowLogger.SSL_LOGGER.debugf("Peer closed the connection on %s, no more data to unwrap", this);
                     dataToUnwrap.close();
                     dataToUnwrap = null;
                     notifyReadClosed();
@@ -814,6 +830,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
             }
 
             if (result.getStatus() == SSLEngineResult.Status.CLOSED) {
+                UndertowLogger.SSL_LOGGER.debugf("SSL engine reported a closed status while unwrapping on %s", this);
                 if(dataToUnwrap != null) {
                     dataToUnwrap.close();
                     dataToUnwrap = null;
@@ -921,6 +938,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
             throw new ClosedChannelException();
         }
         if(outstandingTasks > 0) {
+            UndertowLogger.SSL_LOGGER.debugf("Not wrapping on %s, waiting on delegated tasks to complete", this);
             return 0;
         }
         if(anyAreSet(state, FLAG_WRITE_REQUIRES_READ)) {
@@ -980,6 +998,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
             handleHandshakeResult(result);
 
             if (result.getStatus() == SSLEngineResult.Status.CLOSED && userBuffers != null) {
+                UndertowLogger.SSL_LOGGER.debugf("SSL engine reported a closed status while wrapping on %s", this);
                 notifyWriteClosed();
                 throw new ClosedChannelException();
             }
@@ -1013,6 +1032,11 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
             } else {
                 result = engine.wrap(userBuffers, off, len, wrappedData.getBuffer());
             }
+            if (UndertowLogger.SSL_LOGGER.isDebugEnabled()) {
+                UndertowLogger.SSL_LOGGER.debugf("Invoked wrap on SSL engine for %s with %s, result: %s",
+                        this, userBuffers == null ? "handshake data" : "user data", describe(result));
+                UndertowLogger.SSL_LOGGER.tracef("Wrapped data buffer after wrap on %s: %s", this, wrappedData.getBuffer());
+            }
             totalConsumedBytes += result.bytesConsumed();
         }
         if (totalConsumedBytes != result.bytesConsumed()) {
@@ -1022,6 +1046,11 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
         return result;
     }
 
+    /**
+     * Acts on the handshake status the engine reported. The result itself is already logged by the wrap and unwrap
+     * calls that produced it, so what is logged here is only the decision taken, which cannot be inferred from the
+     * result alone.
+     */
     private boolean handleHandshakeResult(SSLEngineResult result) throws IOException {
         switch (result.getHandshakeStatus()) {
             case NEED_TASK: {
@@ -1032,6 +1061,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
                 return false;
             }
             case NEED_UNWRAP: {
+                UndertowLogger.SSL_LOGGER.debugf("Handshake on %s needs an unwrap, suspending writes until data is read", this);
                 clearReadRequiresWrite();
                 state |= FLAG_WRITE_REQUIRES_READ | FLAG_IN_HANDSHAKE;
                 sink.suspendWrites();
@@ -1042,6 +1072,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
                 return false;
             }
             case NEED_WRAP: {
+                UndertowLogger.SSL_LOGGER.debugf("Handshake on %s needs a wrap, suspending reads until data is written", this);
                 clearWriteRequiresRead();
                 state |= FLAG_READ_REQUIRES_WRITE | FLAG_IN_HANDSHAKE;
                 source.suspendReads();
@@ -1053,6 +1084,11 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
             case FINISHED: {
                 if(anyAreSet(state, FLAG_IN_HANDSHAKE)) {
                     state &= ~FLAG_IN_HANDSHAKE;
+                    if (UndertowLogger.SSL_LOGGER.isDebugEnabled()) {
+                        final SSLSession session = engine.getSession();
+                        UndertowLogger.SSL_LOGGER.debugf("Handshake finished on %s, protocol=%s, cipherSuite=%s",
+                                this, session.getProtocol(), session.getCipherSuite());
+                    }
                     handshakeCallback.run();
                 }
             }
@@ -1107,12 +1143,15 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
                 wrappedData = null;
             }
             if (allAreClear(state, FLAG_ENGINE_OUTBOUND_SHUTDOWN)) {
+                UndertowLogger.SSL_LOGGER.debugf("Invoking closeOutbound on SSL engine while closing %s", this);
                 engine.closeOutbound();
             }
             if (allAreClear(state, FLAG_ENGINE_INBOUND_SHUTDOWN)) {
                 try {
+                    UndertowLogger.SSL_LOGGER.debugf("Invoking closeInbound on SSL engine while closing %s", this);
                     engine.closeInbound();
                 } catch (SSLException e) {
+                    UndertowLogger.SSL_LOGGER.debugf(e, "closeInbound failed while closing %s", this);
                     UndertowLogger.REQUEST_LOGGER.ioException(e);
                 } catch (Throwable t) {
                     UndertowLogger.REQUEST_LOGGER.handleUnexpectedFailure(t);
@@ -1137,6 +1176,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
             tasks.add(t);
             t = engine.getDelegatedTask();
         }
+        UndertowLogger.SSL_LOGGER.debugf("SSL engine requested %s delegated task(s) for %s", tasks.size(), this);
 
         synchronized (this) {
             outstandingTasks += tasks.size();
@@ -1157,6 +1197,7 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
 
                                                 --outstandingTasks;
                                                 try {
+                                                    UndertowLogger.SSL_LOGGER.debugf("Delegated tasks completed for %s, resuming handshake", SslConduit.this);
                                                     doHandshake();
                                                 } catch (IOException | RuntimeException | Error e) {
                                                     UndertowLogger.REQUEST_LOGGER.debug("Closing SSLConduit after exception on handshake", e);
@@ -1400,18 +1441,57 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
     }
 
     public void setSslEngine(SSLEngine engine) {
+        UndertowLogger.SSL_LOGGER.debugf("Replacing SSL engine on %s", this);
         this.engine = engine;
     }
 
     @Override
     public String toString() {
         return "SslConduit{" +
-                "state=" + state +
+                "connection=" + connectionInfo() +
+                ", handshakeStatus=" + handshakeStatus() +
+                ", state=" + state +
                 ", outstandingTasks=" + outstandingTasks +
                 ", wrappedData=" + wrappedData +
                 ", dataToUnwrap=" + dataToUnwrap +
                 ", unwrappedData=" + unwrappedData +
                 '}';
+    }
+
+    /**
+     * Describes the underlying connection, so that log messages belonging to different connections can be told
+     * apart. Used for diagnostics only, hence it never throws: the addresses are no longer available once the
+     * underlying channel has been closed, and this is reached from error reporting paths where an exception here
+     * would mask the original failure.
+     */
+    private String connectionInfo() {
+        try {
+            return "peer " + delegate.getPeerAddress() + " local " + delegate.getLocalAddress();
+        } catch (Throwable ignored) {
+            return "unknown";
+        }
+    }
+
+    /**
+     * Formats an engine result for logging. {@link SSLEngineResult#toString()} spans two lines, which reads badly
+     * in a log file, so the fields are rendered inline instead.
+     */
+    private static String describe(SSLEngineResult result) {
+        return "status=" + result.getStatus()
+                + " handshakeStatus=" + result.getHandshakeStatus()
+                + " bytesConsumed=" + result.bytesConsumed()
+                + " bytesProduced=" + result.bytesProduced();
+    }
+
+    /**
+     * The current handshake status of the engine. Used for diagnostics only, hence it never throws.
+     */
+    private String handshakeStatus() {
+        try {
+            return String.valueOf(engine.getHandshakeStatus());
+        } catch (Throwable ignored) {
+            return "unknown";
+        }
     }
 
     private static class AccumulativeOrBoolean {
