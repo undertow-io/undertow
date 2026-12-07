@@ -20,44 +20,18 @@ package io.undertow.servlet.spec;
 
 import java.io.OutputStream;
 import java.io.PrintWriter;
-import java.lang.reflect.Field;
-import java.security.PrivilegedAction;
 import java.util.Locale;
-
-import sun.misc.Unsafe;
 
 /**
  * @author Stuart Douglas
  */
 public final class ServletPrintWriterDelegate extends PrintWriter {
     private ServletPrintWriterDelegate() {
-        super((OutputStream) null);
+        super(OutputStream.nullOutputStream());
     }
 
-    private static final sun.misc.Unsafe UNSAFE;
-
-    static {
-        UNSAFE = getUnsafe();
-    }
-
-    @SuppressWarnings("removal")
     public static ServletPrintWriterDelegate newInstance(final ServletPrintWriter servletPrintWriter) {
-        final ServletPrintWriterDelegate delegate;
-        if (System.getSecurityManager() == null) {
-            try {
-                delegate = (ServletPrintWriterDelegate) UNSAFE.allocateInstance(ServletPrintWriterDelegate.class);
-            } catch (InstantiationException e) {
-                throw new RuntimeException(e);
-            }
-        } else {
-            delegate = java.security.AccessController.doPrivileged((PrivilegedAction<ServletPrintWriterDelegate>) () -> {
-                try {
-                    return  (ServletPrintWriterDelegate) UNSAFE.allocateInstance(ServletPrintWriterDelegate.class);
-                } catch (InstantiationException e) {
-                    throw new RuntimeException(e);
-                }
-            });
-        }
+        final ServletPrintWriterDelegate delegate = new ServletPrintWriterDelegate();
         delegate.setServletPrintWriter(servletPrintWriter);
         return delegate;
     }
@@ -244,28 +218,5 @@ public final class ServletPrintWriterDelegate extends PrintWriter {
     public PrintWriter append(final char c) {
         servletPrintWriter.append(c);
         return this;
-    }
-
-    @SuppressWarnings("removal")
-    private static Unsafe getUnsafe() {
-        if (System.getSecurityManager() != null) {
-            //noinspection Convert2Lambda
-            return java.security.AccessController.doPrivileged(new PrivilegedAction<Unsafe>() {
-                public Unsafe run() {
-                    return getUnsafe0();
-                }
-            });
-        }
-        return getUnsafe0();
-    }
-
-    private static Unsafe getUnsafe0()  {
-        try {
-            Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
-            theUnsafe.setAccessible(true);
-            return (Unsafe) theUnsafe.get(null);
-        } catch (Throwable t) {
-            throw new RuntimeException("JDK did not allow accessing unsafe", t);
-        }
     }
 }
