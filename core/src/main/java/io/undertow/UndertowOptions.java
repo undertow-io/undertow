@@ -440,7 +440,7 @@ public class UndertowOptions {
     public static final boolean DEFAULT_SSL_USER_CIPHER_SUITES_ORDER = false;
 
     /**
-     * If the SSLEngine should prefer the servers cipher version. Only applicable on JDK8+.
+     * If the SSLEngine should prefer the servers cipher version.
      * Defaults to {@link #DEFAULT_SSL_USER_CIPHER_SUITES_ORDER}.
      */
     public static final Option<Boolean> SSL_USER_CIPHER_SUITES_ORDER = Option.simple(UndertowOptions.class, "SSL_USER_CIPHER_SUITES_ORDER", Boolean.class);
