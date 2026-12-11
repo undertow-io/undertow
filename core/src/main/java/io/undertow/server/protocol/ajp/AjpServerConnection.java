@@ -40,7 +40,9 @@ import org.xnio.conduits.WriteReadyHandler;
  * <p>
  *
  * @author <a href="mailto:david.lloyd@redhat.com">David M. Lloyd</a>
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 public final class AjpServerConnection extends AbstractServerConnection {
     private SSLSessionInfo sslSessionInfo;
     private WriteReadyHandler.ChannelListenerHandler<ConduitStreamSinkChannel> writeReadyHandler;

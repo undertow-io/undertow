@@ -67,7 +67,9 @@ import io.undertow.util.Protocols;
 
 /**
  * @author <a href="mailto:david.lloyd@redhat.com">David M. Lloyd</a>
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 class AjpClientConnection extends AbstractAttachable implements Closeable, ClientConnection {
 
     public final ChannelListener<AjpClientRequestClientStreamSinkChannel> requestFinishListener = new ChannelListener<AjpClientRequestClientStreamSinkChannel>() {

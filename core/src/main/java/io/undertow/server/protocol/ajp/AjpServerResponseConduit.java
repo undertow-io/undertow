@@ -57,7 +57,9 @@ import static org.xnio.Bits.anyAreSet;
  *
  * @author <a href="mailto:david.lloyd@redhat.com">David M. Lloyd</a>
  * @author Stuart Douglas
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 final class AjpServerResponseConduit extends AbstractFramedStreamSinkConduit {
 
     private static final Logger log = Logger.getLogger("io.undertow.server.channel.ajp.response");

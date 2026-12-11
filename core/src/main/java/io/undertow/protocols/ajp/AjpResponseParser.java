@@ -33,7 +33,9 @@ import static io.undertow.protocols.ajp.AjpConstants.FRAME_TYPE_SEND_HEADERS;
  * Parser used for the client (i.e. load balancer) side of the AJP connection.
  *
  * @author Stuart Douglas
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 class AjpResponseParser {
 
     static final AjpResponseParser INSTANCE = new AjpResponseParser();

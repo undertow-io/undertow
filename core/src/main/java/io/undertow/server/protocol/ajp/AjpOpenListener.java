@@ -55,7 +55,9 @@ import static io.undertow.server.protocol.ajp.SecurityActions.getSystemProperty;
 
 /**
  * @author Stuart Douglas
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 public class AjpOpenListener implements OpenListener {
 
     private static final String REQUIRE_AJP_SECRET_PROPERTY_NAME = "io.undertow.ajp.REQUIRE_AJP_SECRET";
