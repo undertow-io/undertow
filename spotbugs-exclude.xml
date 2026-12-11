@@ -454,7 +454,6 @@
             </And>
             <And>
                 <Or>
-                    <Class name="io.undertow.protocols.alpn.JDK9AlpnProvider"/>
                     <Class name="io.undertow.protocols.alpn.OpenSSLAlpnProvider"/>
                 </Or>
                 <Or>

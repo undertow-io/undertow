@@ -4,7 +4,6 @@ import io.undertow.UndertowLogger;
 import sun.misc.Unsafe;
 
 import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.ByteBuffer;
 import java.security.AccessController;
@@ -17,53 +16,22 @@ import java.util.Queue;
  */
 public final class DirectByteBufferDeallocator {
     private static final int DEALLOCATION_DELAY_MILLIS = 100;
-    private static final boolean SUPPORTED;
-    private static final Method cleaner;
-    private static final Method cleanerClean;
+    private static final Method invokeCleaner;
     private static final ThreadLocal<Queue<QueuedByteBuffer>> bufferQueue;
-
     private static final Unsafe UNSAFE;
-
 
     static {
         bufferQueue = ThreadLocal.withInitial(()-> new LinkedList());
-        String versionString = System.getProperty("java.specification.version");
-        if(versionString.equals("0.9")) {
-            //android hardcoded
-            versionString = "11";
-        } else if(versionString.startsWith("1.")) {
-            versionString = versionString.substring(2);
-        }
-        int version = Integer.parseInt(versionString);
-
-        Method tmpCleaner = null;
-        Method tmpCleanerClean = null;
-        boolean supported;
+        Method tmpInvokeCleaner = null;
         Unsafe tmpUnsafe = null;
-        if (version < 9) {
-            try {
-                tmpCleaner = getAccesibleMethod("java.nio.DirectByteBuffer", "cleaner");
-                tmpCleanerClean = getAccesibleMethod("sun.misc.Cleaner", "clean");
-                supported = true;
-            } catch (Throwable t) {
-                UndertowLogger.ROOT_LOGGER.directBufferDeallocatorInitializationFailed(t);
-                supported = false;
-            }
-        } else {
-            try {
-                tmpUnsafe = getUnsafe();
-                tmpCleanerClean = getDeclaredMethod(tmpUnsafe, "invokeCleaner", ByteBuffer.class);
-                supported = true;
-            } catch (Throwable t) {
-                UndertowLogger.ROOT_LOGGER.directBufferDeallocatorInitializationFailed(t);
-                supported = false;
-            }
+        try {
+            tmpUnsafe = getUnsafe();
+            tmpInvokeCleaner = getDeclaredMethod(tmpUnsafe, "invokeCleaner", ByteBuffer.class);
+        } catch (Throwable t) {
+            UndertowLogger.ROOT_LOGGER.directBufferDeallocatorInitializationFailed(t);
         }
-        SUPPORTED = supported;
-        cleaner = tmpCleaner;
-        cleanerClean = tmpCleanerClean;
+        invokeCleaner = tmpInvokeCleaner;
         UNSAFE = tmpUnsafe;
-
     }
 
     private DirectByteBufferDeallocator() {
@@ -77,7 +45,7 @@ public final class DirectByteBufferDeallocator {
      * @param buffer to deallocate
      */
     public static void free(ByteBuffer buffer) {
-        if (SUPPORTED && buffer != null && buffer.isDirect()) {
+        if (invokeCleaner != null && buffer != null && buffer.isDirect()) {
             try {
                 // queue
                 final Queue<QueuedByteBuffer> queuedByteBuffers = bufferQueue.get();
@@ -89,7 +57,9 @@ public final class DirectByteBufferDeallocator {
                         break;
                     }
                     queuedByteBuffers.remove();
-                    cleanBuffer(queuedByteBuffer.byteBuffer);
+                    if (queuedByteBuffer.byteBuffer != null) {
+                        invokeCleaner.invoke(UNSAFE, queuedByteBuffer.byteBuffer);
+                    }
                     queuedByteBuffer = queuedByteBuffers.peek();
                 }
                 // put the buffer to be cleaned in the queue
@@ -102,18 +72,6 @@ public final class DirectByteBufferDeallocator {
                 queuedByteBuffers.add(new QueuedByteBuffer(buffer));
             } catch (Throwable t) {
                 UndertowLogger.ROOT_LOGGER.directBufferDeallocationFailed(t);
-            }
-        }
-    }
-
-    private static void cleanBuffer(ByteBuffer buffer) throws InvocationTargetException, IllegalAccessException {
-        if (buffer != null) {
-            if (UNSAFE != null) {
-                //use the JDK9 method
-                cleanerClean.invoke(UNSAFE, buffer);
-            } else {
-                Object cleaner = DirectByteBufferDeallocator.cleaner.invoke(buffer);
-                cleanerClean.invoke(cleaner);
             }
         }
     }
@@ -136,28 +94,6 @@ public final class DirectByteBufferDeallocator {
             return (Unsafe) theUnsafe.get(null);
         } catch (Throwable t) {
             throw new RuntimeException("JDK did not allow accessing unsafe", t);
-        }
-    }
-
-    private static Method getAccesibleMethod(String className, String methodName) {
-        if (System.getSecurityManager() != null) {
-            return AccessController.doPrivileged(new PrivilegedAction<Method>() {
-                @Override
-                public Method run() {
-                    return getAccesibleMethod0(className, methodName);
-                }
-            });
-        }
-        return getAccesibleMethod0(className, methodName);
-    }
-
-    private static Method getAccesibleMethod0(String className, String methodName) {
-        try {
-            Method method = Class.forName(className).getMethod(methodName);
-            method.setAccessible(true);
-            return method;
-        } catch (Throwable t) {
-            throw new RuntimeException("JDK did not allow accessing method", t);
         }
     }
 
