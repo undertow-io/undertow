@@ -58,14 +58,14 @@ import static io.undertow.server.protocol.ajp.SecurityActions.getSystemProperty;
  */
 public class AjpOpenListener implements OpenListener {
 
-    private static final String PROPERTY_AJP_REQUIRE_SECRET = "io.undertow.ajp.REQUIRE_AJP_SECRET";
-    private static final String PROPERTY_AJP_SECRET = "io.undertow.ajp.AJP_SECRET";
-    private static final boolean REQUIRE_AJP_SECRET;
-    private static final String AJP_SECRET;
+    private static final String REQUIRE_AJP_SECRET_PROPERTY_NAME = "io.undertow.ajp.REQUIRE_AJP_SECRET";
+    private static final String AJP_SECRET_PROPERTY_NAME = "io.undertow.ajp.AJP_SECRET";
+    private static final boolean REQUIRE_AJP_SECRET_PROPERTY_VALUE;
+    private static final String AJP_SECRET_PROPERTY_VALUE;
 
     static {
-        REQUIRE_AJP_SECRET = Boolean.parseBoolean(getSystemProperty(PROPERTY_AJP_REQUIRE_SECRET, "true"));
-        AJP_SECRET = getSystemProperty(PROPERTY_AJP_SECRET, "");
+        REQUIRE_AJP_SECRET_PROPERTY_VALUE = Boolean.parseBoolean(getSystemProperty(REQUIRE_AJP_SECRET_PROPERTY_NAME, "true"));
+        AJP_SECRET_PROPERTY_VALUE = getSystemProperty(AJP_SECRET_PROPERTY_NAME, "");
     }
 
     private static final String DEFAULT_AJP_ALLOWED_REQUEST_ATTRIBUTES_PATTERN = SecurityActions.getSystemProperty("io.undertow.ajp.allowedRequestAttributesPattern");
@@ -200,8 +200,10 @@ public class AjpOpenListener implements OpenListener {
      * @return A new AjpRequestParser instance
      */
     private AjpRequestParser createAjpRequestParser(final OptionMap undertowOptions) {
-        if (REQUIRE_AJP_SECRET) {
-            if (AJP_SECRET == null || AJP_SECRET.isEmpty()) {
+        final boolean requireAjpSecret = undertowOptions.contains(UndertowOptions.REQUIRE_AJP_SECRET) ? undertowOptions.get(UndertowOptions.REQUIRE_AJP_SECRET) : REQUIRE_AJP_SECRET_PROPERTY_VALUE;
+        final String ajpSecret = undertowOptions.contains(UndertowOptions.AJP_SECRET) ? undertowOptions.get(UndertowOptions.AJP_SECRET) : AJP_SECRET_PROPERTY_VALUE;
+        if (requireAjpSecret) {
+            if (ajpSecret == null || ajpSecret.isEmpty()) {
                 throw UndertowMessages.MESSAGES.securedAjpListenerWithoutSecret();
             }
         }
@@ -219,7 +221,7 @@ public class AjpOpenListener implements OpenListener {
                 UndertowOptions.AJP_ALLOWED_REQUEST_ATTRIBUTES_PATTERN,
                 DEFAULT_AJP_ALLOWED_REQUEST_ATTRIBUTES_PATTERN
             ),
-            AJP_SECRET
+            ajpSecret
         );
     }
 
