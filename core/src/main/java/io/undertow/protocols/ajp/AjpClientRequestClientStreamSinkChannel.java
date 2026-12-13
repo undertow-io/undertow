@@ -52,7 +52,9 @@ import io.undertow.util.ImmediatePooledByteBuffer;
  * AJP stream sink channel that corresponds to a request send from the load balancer to the backend
  *
  * @author Stuart Douglas
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 public class AjpClientRequestClientStreamSinkChannel extends AbstractAjpClientStreamSinkChannel {
 
     private final ChannelListener<AjpClientRequestClientStreamSinkChannel> finishListener;

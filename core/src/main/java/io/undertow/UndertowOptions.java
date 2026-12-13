@@ -588,7 +588,19 @@ public class UndertowOptions {
 
     public static final int WEB_SOCKET_DEFAULT_MAX_MESSAGE_SIZE_TEXT =  128 * 1024; // 128 KB;
 
-    private UndertowOptions() {
+    /**
+     * Default value of {@link #REQUIRE_AJP_SECRET} option.
+     */
+    public static final Boolean DEFAULT_REQUIRE_AJP_SECRET = Boolean.TRUE;
+    /**
+     * Configure whether a secret is required for every AJP request.
+     */
+    public static final Option<Boolean> REQUIRE_AJP_SECRET = Option.simple(UndertowOptions.class, "REQUIRE_AJP_SECRET", Boolean.class);
+    /**
+     * The AJP secret.
+     */
+    public static final Option<String> AJP_SECRET = Option.simple(UndertowOptions.class, "AJP_SECRET", String.class);
 
+    private UndertowOptions() {
     }
 }

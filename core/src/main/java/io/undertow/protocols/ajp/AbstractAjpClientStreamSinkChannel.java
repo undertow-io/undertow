@@ -22,7 +22,9 @@ import io.undertow.server.protocol.framed.AbstractFramedStreamSinkChannel;
 
 /**
  * @author Stuart Douglas
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 public class AbstractAjpClientStreamSinkChannel extends AbstractFramedStreamSinkChannel<AjpClientChannel,AbstractAjpClientStreamSourceChannel,AbstractAjpClientStreamSinkChannel> {
     protected AbstractAjpClientStreamSinkChannel(AjpClientChannel channel) {
         super(channel);

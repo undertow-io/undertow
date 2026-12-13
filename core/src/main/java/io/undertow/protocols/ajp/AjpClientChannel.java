@@ -55,7 +55,9 @@ import static io.undertow.protocols.ajp.AjpConstants.FRAME_TYPE_SEND_HEADERS;
  * AJP client side channel.
  *
  * @author Stuart Douglas
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 public class AjpClientChannel extends AbstractFramedChannel<AjpClientChannel, AbstractAjpClientStreamSourceChannel, AbstractAjpClientStreamSinkChannel> {
 
     private final AjpResponseParser ajpParser;

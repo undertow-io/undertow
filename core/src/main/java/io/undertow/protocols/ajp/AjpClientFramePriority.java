@@ -28,7 +28,9 @@ import io.undertow.server.protocol.framed.SendFrameHeader;
 /**
  * AJP frame priority
  * @author Stuart Douglas
+ * @deprecated AJP is an inherently insecure protocol. Using HTTP or HTTPS instead is strongly recommended.
  */
+@Deprecated(since = "2.4.5", forRemoval = true)
 class AjpClientFramePriority implements FramePriority<AjpClientChannel, AbstractAjpClientStreamSourceChannel, AbstractAjpClientStreamSinkChannel>{
 
     public static AjpClientFramePriority INSTANCE = new AjpClientFramePriority();
