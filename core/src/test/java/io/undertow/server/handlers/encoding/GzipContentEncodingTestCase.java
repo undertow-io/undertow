@@ -22,6 +22,7 @@ import io.undertow.io.IoCallback;
 import io.undertow.predicate.Predicates;
 import io.undertow.server.HttpHandler;
 import io.undertow.server.HttpServerExchange;
+import io.undertow.server.handlers.BlockingHandler;
 import io.undertow.testutils.DefaultServer;
 import io.undertow.testutils.HttpClientUtils;
 import io.undertow.util.Headers;
@@ -33,12 +34,21 @@ import org.apache.http.client.methods.HttpGet;
 import org.apache.http.impl.client.CloseableHttpClient;
 import org.apache.http.impl.client.HttpClientBuilder;
 import org.junit.Assert;
+import org.junit.Assume;
 import org.junit.BeforeClass;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.xnio.IoUtils;
+import org.xnio.channels.Channels;
+import org.xnio.conduits.AbstractStreamSinkConduit;
+import org.xnio.conduits.StreamSinkConduit;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.ClosedChannelException;
 import java.util.Random;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 /**
  * @author Stuart Douglas
@@ -71,6 +81,48 @@ public class GzipContentEncodingTestCase {
     @Test
     public void testGzipEncoding() throws IOException {
         runTest("Hello World");
+    }
+
+    @Test
+    public void testFailedGatheringWriteAccountsForCompressedBytesAtCompletion() throws Exception {
+        Assume.assumeFalse(DefaultServer.isProxy());
+        CompletableFuture<Long> bytesSent = new CompletableFuture<>();
+        byte[] random = new byte[128 * 1024];
+        new Random(0).nextBytes(random);
+        HttpHandler handler = new EncodingHandler(new ContentEncodingRepository()
+                .addEncodingHandler("gzip", new GzipEncodingProvider(), 50))
+                .setNext(new BlockingHandler(exchange -> Channels.writeBlocking(exchange.getResponseChannel(),
+                        new ByteBuffer[]{ByteBuffer.allocate(128 * 1024), ByteBuffer.wrap(random)}, 0, 2)));
+        DefaultServer.setRootHandler(exchange -> {
+            exchange.addExchangeCompleteListener((completed, next) -> {
+                bytesSent.complete(completed.getResponseBytesSent());
+                next.proceed();
+            });
+            exchange.addResponseWrapper((factory, response) -> new AbstractStreamSinkConduit<StreamSinkConduit>(factory.create()) {
+                private boolean written;
+
+                @Override
+                public int write(ByteBuffer src) throws IOException {
+                    if (written) {
+                        IoUtils.safeClose(response.getConnection());
+                        throw new ClosedChannelException();
+                    }
+                    written = true;
+                    int count = src.remaining();
+                    src.position(src.limit());
+                    return count;
+                }
+            });
+            handler.handleRequest(exchange);
+        });
+        try (CloseableHttpClient client = HttpClientBuilder.create().disableAutomaticRetries().build()) {
+            HttpGet get = new HttpGet(DefaultServer.getDefaultServerURL() + "/path");
+            get.setHeader(Headers.ACCEPT_ENCODING_STRING, "gzip");
+            Assert.assertThrows(IOException.class, () -> HttpClientUtils.readRawResponse(client.execute(get)));
+            Assert.assertTrue("Compressed bytes were written before the failure", bytesSent.get(10, TimeUnit.SECONDS) > 0);
+        } finally {
+            setup();
+        }
     }
 
 
