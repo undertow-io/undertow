@@ -63,6 +63,7 @@ public class DeflatingStreamSinkConduit implements StreamSinkConduit {
     protected final PooledObject<Deflater> pooledObject;
     private final ConduitFactory<StreamSinkConduit> conduitFactory;
     private final HttpServerExchange exchange;
+    private final StreamSinkConduit batchSink;
 
     private StreamSinkConduit next;
     private WriteReadyHandler writeReadyHandler;
@@ -99,6 +100,8 @@ public class DeflatingStreamSinkConduit implements StreamSinkConduit {
         this.deflater = pooledObject.getObject();
         this.currentBuffer = exchange.getConnection().getByteBufferPool().allocate();
         this.exchange = exchange;
+        this.batchSink = new BytesSentStreamSinkConduit(this,
+                bytes -> Connectors.updateResponseBytesSent(exchange, bytes));
         this.conduitFactory = conduitFactory;
         setWriteReadyHandler(new WriteReadyHandler.ChannelListenerHandler<>(Connectors.getConduitSinkChannel(exchange)));
     }
@@ -162,16 +165,17 @@ public class DeflatingStreamSinkConduit implements StreamSinkConduit {
             for (int i = offset; i < offset + length; ++i) {
                 ByteBuffer buf = srcs[i];
                 if (buf.hasRemaining()) {
-                    int ret = write(buf);
+                    int ret = batchSink.write(buf);
                     total += ret;
                     // Must cease iteration after any buffer is not
                     // fully exhausted, or after bytes cannot be
                     // written.
                     if (ret == 0 || buf.hasRemaining()) {
-                        return total;
+                        break;
                     }
                 }
             }
+            Connectors.updateResponseBytesSent(exchange, -total);
             return total;
         } catch (IOException | RuntimeException | Error e) {
             freeBuffer();
@@ -197,7 +201,9 @@ public class DeflatingStreamSinkConduit implements StreamSinkConduit {
         if (!performFlushIfRequired()) {
             return 0;
         }
-        return src.transferTo(position, count, new ConduitWritableByteChannel(this));
+        long transferred = src.transferTo(position, count, new ConduitWritableByteChannel(batchSink));
+        Connectors.updateResponseBytesSent(exchange, -transferred);
+        return transferred;
     }
 
 
@@ -209,7 +215,11 @@ public class DeflatingStreamSinkConduit implements StreamSinkConduit {
         if (!performFlushIfRequired()) {
             return 0;
         }
-        return IoUtils.transfer(source, count, throughBuffer, new ConduitWritableByteChannel(this));
+        long transferred = IoUtils.transfer(source, count, throughBuffer, new ConduitWritableByteChannel(batchSink));
+        if (transferred > 0) {
+            Connectors.updateResponseBytesSent(exchange, -transferred);
+        }
+        return transferred;
     }
 
     @Override
