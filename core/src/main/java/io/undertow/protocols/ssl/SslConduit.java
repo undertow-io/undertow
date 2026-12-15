@@ -673,6 +673,13 @@ public class SslConduit implements StreamSourceConduit, StreamSinkConduit {
     private void doHandshake() throws IOException {
         doUnwrap(null, 0, 0);
         doWrap(null, 0, 0);
+        // UNDERTOW-2236: in TLS 1.3 middlebox compatibility mode the engine asks to wrap the dummy change_cipher_spec
+        // before it consumes the rest of the peer's flight. If that flight is already buffered, the unwrap above
+        // made no progress and the wrap has now switched us to NEED_UNWRAP, so nothing will wake us up to unwrap
+        // the buffered records: do it now (doWrap unwraps first and then wraps our Finished if the engine needs it)
+        if (anyAreSet(state, FLAG_WRITE_REQUIRES_READ) && dataToUnwrap != null) {
+            doWrap(null, 0, 0);
+        }
     }
 
     /**
