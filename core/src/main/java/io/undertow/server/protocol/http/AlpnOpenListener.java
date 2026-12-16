@@ -21,13 +21,10 @@ package io.undertow.server.protocol.http;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 
@@ -76,8 +73,6 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
      * Thus let's have IBM alternative for the REQUIRED_CIPHER variable too.
      */
     public static final String IBM_REQUIRED_CIPHER = "SSL_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
-    private static final Set<String> REQUIRED_PROTOCOLS = Collections.unmodifiableSet(
-            new HashSet<>(Arrays.asList("TLSv1.2","TLSv1.3")));
 
     private final ALPNManager alpnManager = ALPNManager.INSTANCE; //todo: configurable
     private final ByteBufferPool bufferPool;
@@ -250,7 +245,7 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
                     if (!alpnFailLogged) {
                         synchronized (this) {
                             if (!alpnFailLogged) {
-                                UndertowLogger.REQUEST_LOGGER.debugf("ALPN has been configured however %s is not present or TLS1.2 is not enabled, falling back to default protocol", REQUIRED_CIPHER);
+                                UndertowLogger.REQUEST_LOGGER.debugf("ALPN has been configured however TLS 1.3 is not enabled and the TLS 1.2 requirements (%s) are not met, falling back to default protocol", REQUIRED_CIPHER);
                                 alpnFailLogged = true;
                             }
                         }
@@ -315,23 +310,20 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
     }
 
     public static boolean engineSupportsHTTP2(SSLEngine engine) {
-        //check to make sure the engine meets the minimum requirements for HTTP/2
-        //if not then ALPN will not be attempted
-        String[] protcols = engine.getEnabledProtocols();
-        boolean found = false;
-        for (String proto : protcols) {
-            if (REQUIRED_PROTOCOLS.contains(proto)) {
-                found = true;
-                break;
+        for (String protocol : engine.getEnabledProtocols()) {
+            if ("TLSv1.3".equals(protocol)) {
+                return true;
+            }
+            if ("TLSv1.2".equals(protocol) && hasRequiredTls12Cipher(engine)) {
+                return true;
             }
         }
-        if (!found) {
-            return false;
-        }
+        return false;
+    }
 
-        String[] ciphers = engine.getEnabledCipherSuites();
-        for (String i : ciphers) {
-            if (i.equals(REQUIRED_CIPHER) || i.equals(IBM_REQUIRED_CIPHER)) {
+    static boolean hasRequiredTls12Cipher(SSLEngine engine) {
+        for (String cipher : engine.getEnabledCipherSuites()) {
+            if (cipher.equals(REQUIRED_CIPHER) || cipher.equals(IBM_REQUIRED_CIPHER)) {
                 return true;
             }
         }

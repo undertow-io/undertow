@@ -1,0 +1,135 @@
+/*
+ * JBoss, Home of Professional Open Source.
+ * Copyright 2026 Red Hat, Inc., and individual contributors
+ * as indicated by the @author tags.
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package io.undertow.server.ssl;
+
+import java.net.InetSocketAddress;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLParameters;
+
+import io.undertow.Undertow;
+import io.undertow.UndertowOptions;
+import io.undertow.testutils.DefaultServer;
+import org.junit.Assert;
+import org.junit.Test;
+import org.xnio.Options;
+import org.xnio.Sequence;
+
+public class TLS13Http2AlpnTestCase {
+
+    private static final String TLS12 = "TLSv1.2";
+    private static final String TLS13 = "TLSv1.3";
+    private static final String AES12 = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
+    private static final String AES13 = "TLS_AES_128_GCM_SHA256";
+    private static final String CBC12 = "TLS_ECDHE_RSA_WITH_AES_128_CBC_SHA256";
+
+    @Test
+    public void tls13OnlyClient() throws Exception {
+        check(new String[]{TLS13}, null, new String[]{TLS13}, null, TLS13, HttpClient.Version.HTTP_2);
+    }
+
+    @Test
+    public void tls13OnlyCipher() throws Exception {
+        check(new String[]{TLS13}, new String[]{AES13}, new String[]{TLS13}, new String[]{AES13},
+                TLS13, HttpClient.Version.HTTP_2);
+    }
+
+    @Test
+    public void tls13ClientMixedListener() throws Exception {
+        check(new String[]{TLS13, TLS12}, null, new String[]{TLS13}, new String[]{AES13},
+                TLS13, HttpClient.Version.HTTP_2);
+    }
+
+    @Test
+    public void tls12ClientMixedListener() throws Exception {
+        check(new String[]{TLS13, TLS12}, null, new String[]{TLS12}, new String[]{AES12},
+                TLS12, HttpClient.Version.HTTP_2);
+    }
+
+    @Test
+    public void mixedClientMixedListener() throws Exception {
+        check(new String[]{TLS13, TLS12}, null, new String[]{TLS13, TLS12}, null,
+                TLS13, HttpClient.Version.HTTP_2);
+    }
+
+    @Test
+    public void mixedClientTls13OnlyListener() throws Exception {
+        check(new String[]{TLS13}, new String[]{AES13}, new String[]{TLS13, TLS12},
+                new String[]{AES13, CBC12}, TLS13, HttpClient.Version.HTTP_2);
+    }
+
+    @Test
+    public void tls12OnlyControl() throws Exception {
+        check(new String[]{TLS12}, new String[]{AES12}, new String[]{TLS12}, new String[]{AES12},
+                TLS12, HttpClient.Version.HTTP_2);
+    }
+
+    @Test
+    public void tls12IncompatibleCipherMixedListener() throws Exception {
+        check(new String[]{TLS13, TLS12}, new String[]{AES13, CBC12}, new String[]{TLS12},
+                new String[]{CBC12}, TLS12, HttpClient.Version.HTTP_1_1);
+    }
+
+    @Test
+    public void mixedClientTls12IncompatibleListener() throws Exception {
+        check(new String[]{TLS12}, new String[]{CBC12}, new String[]{TLS13, TLS12},
+                new String[]{AES13, CBC12}, TLS12, HttpClient.Version.HTTP_1_1);
+    }
+
+    private void check(String[] serverProtocols, String[] serverCiphers, String[] clientProtocols,
+                       String[] clientCiphers, String tlsVersion, HttpClient.Version httpVersion) throws Exception {
+        SSLContext context = DefaultServer.getServerSslContext();
+        Undertow.Builder builder = Undertow.builder()
+                .addHttpsListener(0, "localhost", context)
+                .setSocketOption(Options.SSL_ENABLED_PROTOCOLS, Sequence.of(serverProtocols))
+                .setServerOption(UndertowOptions.ENABLE_HTTP2, true)
+                .setIoThreads(1)
+                .setWorkerThreads(2)
+                .setHandler(exchange -> exchange.getResponseSender().send(exchange.getProtocol().toString()));
+        if (serverCiphers != null) {
+            builder.setSocketOption(Options.SSL_ENABLED_CIPHER_SUITES, Sequence.of(serverCiphers));
+        }
+        Undertow server = builder.build();
+        server.start();
+        try {
+            int port = ((InetSocketAddress) server.getListenerInfo().get(0).getAddress()).getPort();
+            SSLParameters parameters = new SSLParameters();
+            parameters.setProtocols(clientProtocols);
+            if (clientCiphers != null) {
+                parameters.setCipherSuites(clientCiphers);
+            }
+            HttpClient client = HttpClient.newBuilder()
+                    .sslContext(DefaultServer.createClientSslContext("TLS"))
+                    .sslParameters(parameters)
+                    .version(HttpClient.Version.HTTP_2)
+                    .connectTimeout(Duration.ofSeconds(10))
+                    .build();
+            HttpResponse<String> response = client.send(HttpRequest.newBuilder(
+                    URI.create("https://localhost:" + port + "/"))
+                    .timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
+            Assert.assertEquals(200, response.statusCode());
+            Assert.assertEquals(tlsVersion, response.sslSession().orElseThrow().getProtocol());
+            Assert.assertEquals(httpVersion, response.version());
+            Assert.assertEquals(httpVersion == HttpClient.Version.HTTP_2 ? "HTTP/2.0" : "HTTP/1.1", response.body());
+        } finally {
+            server.stop();
+        }
+    }
+}
