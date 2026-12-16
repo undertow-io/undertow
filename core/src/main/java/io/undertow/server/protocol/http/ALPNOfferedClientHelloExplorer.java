@@ -47,10 +47,9 @@ final class ALPNOfferedClientHelloExplorer {
     }
 
     /**
-     * Checks if a client handshake is offering ALPN, and if so it returns a list of all ciphers. If ALPN is not being
-     * offered then this will return null.
+     * Returns the client cipher suites and TLS version information when ALPN is offered, or null otherwise.
      */
-    static List<Integer> parseClientHello(ByteBuffer source)
+    static ClientHello parseClientHello(ByteBuffer source)
             throws SSLException {
 
         ByteBuffer input = source.duplicate();
@@ -94,7 +93,7 @@ final class ALPNOfferedClientHelloExplorer {
      *     opaque fragment[TLSPlaintext.length];
      * } TLSPlaintext;
      */
-    private static List<Integer> exploreTLSRecord(
+    private static ClientHello exploreTLSRecord(
             ByteBuffer input, byte firstByte, byte secondByte,
             byte thirdByte) throws SSLException {
 
@@ -145,7 +144,7 @@ final class ALPNOfferedClientHelloExplorer {
      *     } body;
      * } Handshake;
      */
-    private static List<Integer> exploreHandshake(
+    private static ClientHello exploreHandshake(
             ByteBuffer input, byte recordMajorVersion,
             byte recordMinorVersion, int recordLength) throws SSLException {
 
@@ -195,14 +194,14 @@ final class ALPNOfferedClientHelloExplorer {
      *     };
      * } ClientHello;
      */
-    private static List<Integer> exploreRecord(
+    private static ClientHello exploreRecord(
             ByteBuffer input) throws SSLException {
 
         // client version
         byte helloMajorVersion = input.get();
         byte helloMinorVersion = input.get();
         if (helloMajorVersion != 3 && helloMinorVersion != 3) {
-            //we only care about TLS 1.2
+            // TLS 1.3 ClientHello also uses the TLS 1.2 legacy version.
             return null;
         }
 
@@ -244,21 +243,62 @@ final class ALPNOfferedClientHelloExplorer {
      *     truncated_hmac(4), status_request(5), (65535)
      * } ExtensionType;
      */
-    private static List<Integer> exploreExtensions(ByteBuffer input, List<Integer> ciphers)
-            throws SSLException {
-        int length = getInt16(input);           // length of extensions
-        while (length > 0) {
-            int extType = getInt16(input);      // extenson type
-            int extLen = getInt16(input);       // length of extension data
-            if (extType == 16) {      // 0x00: ty
-                return ciphers;
-            } else {                    // ignore other extensions
-                processByteVector(input, extLen);
-            }
+    static final class ClientHello {
+        final List<Integer> ciphers;
+        final boolean tls13;
+        final boolean tls13Only;
 
-            length -= extLen + 4;
+        ClientHello(List<Integer> ciphers, boolean tls13, boolean tls13Only) {
+            this.ciphers = ciphers;
+            this.tls13 = tls13;
+            this.tls13Only = tls13Only;
         }
-        return null;
+    }
+
+    private static ClientHello exploreExtensions(ByteBuffer input, List<Integer> ciphers)
+            throws SSLException {
+        int length = getInt16(input);
+        if (length > input.remaining()) {
+            throw new BufferUnderflowException();
+        }
+        ByteBuffer extensions = input.slice();
+        extensions.limit(length);
+        boolean alpn = false;
+        boolean tls13 = false;
+        boolean tls13Only = false;
+        boolean seenVersions = false;
+        while (extensions.hasRemaining()) {
+            int extType = getInt16(extensions);
+            int extLen = getInt16(extensions);
+            if (extLen > extensions.remaining()) {
+                throw new BufferUnderflowException();
+            }
+            int extensionEnd = extensions.position() + extLen;
+            if (extType == 16) {
+                alpn = true;
+            } else if (extType == 43) {
+                if (seenVersions || extLen < 3) {
+                    throw UndertowMessages.MESSAGES.invalidHandshakeRecord();
+                }
+                seenVersions = true;
+                int versionLength = extensions.get() & 0xff;
+                if (versionLength != extLen - 1 || versionLength % 2 != 0) {
+                    throw UndertowMessages.MESSAGES.invalidHandshakeRecord();
+                }
+                tls13Only = true;
+                while (extensions.position() < extensionEnd) {
+                    int version = getInt16(extensions);
+                    // Ignore reserved GREASE values (RFC 8701).
+                    if ((version & 0x0f0f) == 0x0a0a && (version >>> 8) == (version & 0xff)) {
+                        continue;
+                    }
+                    tls13 |= version == 0x0304;
+                    tls13Only &= version == 0x0304;
+                }
+            }
+            extensions.position(extensionEnd);
+        }
+        return alpn ? new ClientHello(ciphers, tls13, tls13Only && tls13) : null;
     }
 
     private static int getInt8(ByteBuffer input) {

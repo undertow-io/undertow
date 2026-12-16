@@ -32,7 +32,7 @@ import javax.net.ssl.SSLSession;
  * SSLEngine that will limit the cipher selection to HTTP/2 suitable protocols if the client is offering h2 as an option.
  * <p>
  * In theory this is not a perfect solution to the HTTP/2 cipher strength issue, but in practice it should be sufficient
- * as any RFC compliant implementation should be able to negotiate TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+ * as any RFC compliant HTTP/2 deployment using TLS 1.2 should be able to negotiate TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
  *
  * @author Stuart Douglas
  */
@@ -42,11 +42,17 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
 
     private final SSLEngine delegate;
     private final Runnable invalidAlpnRunnable;
+    private final boolean checkServerTls12Cipher;
     private boolean done;
 
     public ALPNLimitingSSLEngine(SSLEngine delegate, Runnable invalidAlpnRunnable) {
+        this(delegate, invalidAlpnRunnable, false);
+    }
+
+    ALPNLimitingSSLEngine(SSLEngine delegate, Runnable invalidAlpnRunnable, boolean checkServerTls12Cipher) {
         this.delegate = delegate;
         this.invalidAlpnRunnable = invalidAlpnRunnable;
+        this.checkServerTls12Cipher = checkServerTls12Cipher;
     }
 
     @Override
@@ -78,9 +84,9 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
             return UNDERFLOW_RESULT;
         }
         try {
-            List<Integer> clientCiphers = ALPNOfferedClientHelloExplorer.parseClientHello(src);
-            if (clientCiphers != null) {
-                limitCiphers(clientCiphers);
+            ALPNOfferedClientHelloExplorer.ClientHello clientHello = ALPNOfferedClientHelloExplorer.parseClientHello(src);
+            if (clientHello != null) {
+                limitCiphers(clientHello);
                 done = true;
             } else {
                 done = true;
@@ -91,14 +97,25 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
         return delegate.unwrap(src, dst);
     }
 
-    private void limitCiphers(List<Integer> clientCiphers) {
+    private void limitCiphers(ALPNOfferedClientHelloExplorer.ClientHello clientHello) {
+        String[] enabledProtocols = delegate.getEnabledProtocols();
+        boolean serverTls13 = false;
+        for (String protocol : enabledProtocols) {
+            serverTls13 |= "TLSv1.3".equals(protocol);
+        }
+        // RFC 9113 section 9.2.2 applies the mandatory cipher to TLS 1.2 only.
+        // Preserve the TLS 1.2 checks if either version could be negotiated.
+        if (serverTls13 && clientHello.tls13 && (isTls13Only(enabledProtocols) || clientHello.tls13Only)) {
+            return;
+        }
+
         boolean clientIsCompliant = false;
-        for (int cipher : clientCiphers) {
+        for (int cipher : clientHello.ciphers) {
             if (cipher == 0xC02F) { //TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, required to be offered by spec
                 clientIsCompliant = true;
             }
         }
-        if (!clientIsCompliant) {
+        if (!clientIsCompliant || (checkServerTls12Cipher && !AlpnOpenListener.hasRequiredTls12Cipher(delegate))) {
             invalidAlpnRunnable.run();
         } else {
             List<String> ciphers = new ArrayList<>();
@@ -109,6 +126,18 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
             }
             delegate.setEnabledCipherSuites(ciphers.toArray(new String[ciphers.size()]));
         }
+    }
+
+    static boolean isTls13Only(String[] protocols) {
+        boolean tls13 = false;
+        for (String protocol : protocols) {
+            if ("TLSv1.3".equals(protocol)) {
+                tls13 = true;
+            } else if (!"SSLv2Hello".equals(protocol)) {
+                return false;
+            }
+        }
+        return tls13;
     }
 
     @Override
@@ -146,9 +175,9 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
             return UNDERFLOW_RESULT;
         }
         try {
-            List<Integer> clientCiphers = ALPNOfferedClientHelloExplorer.parseClientHello(byteBuffer);
-            if (clientCiphers != null) {
-                limitCiphers(clientCiphers);
+            ALPNOfferedClientHelloExplorer.ClientHello clientHello = ALPNOfferedClientHelloExplorer.parseClientHello(byteBuffer);
+            if (clientHello != null) {
+                limitCiphers(clientHello);
                 done = true;
             } else {
                 done = true;
