@@ -86,6 +86,7 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
 
     private volatile boolean providerLogged;
     private volatile boolean alpnFailLogged;
+    private final java.util.concurrent.atomic.AtomicBoolean alpnFallbackLogged = new java.util.concurrent.atomic.AtomicBoolean();
 
     public AlpnOpenListener(Pool<ByteBuffer> bufferPool, OptionMap undertowOptions, DelegateOpenListener httpListener) {
         this(bufferPool, undertowOptions, "http/1.1", httpListener);
@@ -294,9 +295,14 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
                 ALPNLimitingSSLEngine alpnLimitingSSLEngine = new ALPNLimitingSSLEngine(newEngine, new Runnable() {
                     @Override
                     public void run() {
-                        provider.setProtocols(newEngine, fallbackProtocol == null ? new String[0] : new String[]{fallbackProtocol});
+                        boolean hasFallback = fallbackProtocol != null && listeners.containsKey(fallbackProtocol);
+                        if (alpnFallbackLogged.compareAndSet(false, true)) {
+                            UndertowLogger.REQUEST_LOGGER.debugf("HTTP/2 ALPN cipher requirements not met; %s",
+                                    hasFallback ? "falling back to " + fallbackProtocol : "no fallback available");
+                        }
+                        provider.setProtocols(newEngine, hasFallback ? new String[]{fallbackProtocol} : new String[0]);
                     }
-                }, fallbackProtocol != null);
+                }, fallbackProtocol != null && listeners.containsKey(fallbackProtocol));
                 selectedALPNEngine.complete(new SelectedAlpn(newEngine, provider)); //we don't want the limiting engine, but the actual one we can use with a provider
                 return alpnLimitingSSLEngine;
             }
@@ -370,7 +376,7 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
                         DelegateOpenListener listener;
                         if (selected.isEmpty()) {
                             //alpn not in use
-                            if (fallbackProtocol == null) {
+                            if (fallbackProtocol == null || !listeners.containsKey(fallbackProtocol)) {
                                 UndertowLogger.REQUEST_IO_LOGGER.noALPNFallback(channel.getPeerAddress());
                                 IoUtils.safeClose(channel);
                                 return;
@@ -384,7 +390,7 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
                         free = false;
                         return;
                     } else if (res > 0) {
-                        if (fallbackProtocol == null) {
+                        if (fallbackProtocol == null || !listeners.containsKey(fallbackProtocol)) {
                             UndertowLogger.REQUEST_IO_LOGGER.noALPNFallback(channel.getPeerAddress());
                             IoUtils.safeClose(channel);
                             return;

@@ -46,7 +46,7 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
     private boolean done;
 
     public ALPNLimitingSSLEngine(SSLEngine delegate, Runnable invalidAlpnRunnable) {
-        this(delegate, invalidAlpnRunnable, true);
+        this(delegate, invalidAlpnRunnable, false);
     }
 
     ALPNLimitingSSLEngine(SSLEngine delegate, Runnable invalidAlpnRunnable, boolean checkServerTls12Cipher) {

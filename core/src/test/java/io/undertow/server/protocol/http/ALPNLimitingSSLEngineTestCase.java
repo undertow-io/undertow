@@ -41,4 +41,27 @@ public class ALPNLimitingSSLEngineTestCase {
         Assert.assertFalse(ALPNLimitingSSLEngine.isTls13Only(new String[]{"TLSv1.2"}));
         Assert.assertFalse(ALPNLimitingSSLEngine.isTls13Only(new String[0]));
     }
+
+    @Test
+    public void publicConstructorCallbackForServerCipher() throws Exception {
+        javax.net.ssl.SSLEngine engine = javax.net.ssl.SSLContext.getDefault().createSSLEngine();
+        engine.setUseClientMode(false);
+        engine.setEnabledProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+        engine.setEnabledCipherSuites(new String[]{"TLS_AES_128_GCM_SHA256", "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"});
+        java.util.concurrent.atomic.AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
+        ALPNLimitingSSLEngine limiter = new ALPNLimitingSSLEngine(engine, calls::incrementAndGet);
+        javax.net.ssl.SSLEngine client = javax.net.ssl.SSLContext.getDefault().createSSLEngine();
+        client.setUseClientMode(true);
+        client.setEnabledProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+        client.setEnabledCipherSuites(new String[]{"TLS_AES_128_GCM_SHA256", "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256"});
+        javax.net.ssl.SSLParameters parameters = client.getSSLParameters();
+        parameters.setApplicationProtocols(new String[]{"h2"});
+        client.setSSLParameters(parameters);
+        java.nio.ByteBuffer hello = java.nio.ByteBuffer.allocate(client.getSession().getPacketBufferSize());
+        client.beginHandshake();
+        client.wrap(java.nio.ByteBuffer.allocate(0), hello);
+        hello.flip();
+        limiter.unwrap(hello, java.nio.ByteBuffer.allocate(engine.getSession().getApplicationBufferSize()));
+        Assert.assertEquals("Legacy constructor should not invoke callback for server cipher alone", 0, calls.get());
+    }
 }
