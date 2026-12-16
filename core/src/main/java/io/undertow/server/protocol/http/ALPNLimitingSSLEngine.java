@@ -42,11 +42,17 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
 
     private final SSLEngine delegate;
     private final Runnable invalidAlpnRunnable;
+    private final boolean checkServerTls12Cipher;
     private boolean done;
 
     public ALPNLimitingSSLEngine(SSLEngine delegate, Runnable invalidAlpnRunnable) {
+        this(delegate, invalidAlpnRunnable, true);
+    }
+
+    ALPNLimitingSSLEngine(SSLEngine delegate, Runnable invalidAlpnRunnable, boolean checkServerTls12Cipher) {
         this.delegate = delegate;
         this.invalidAlpnRunnable = invalidAlpnRunnable;
+        this.checkServerTls12Cipher = checkServerTls12Cipher;
     }
 
     @Override
@@ -92,15 +98,14 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
     }
 
     private void limitCiphers(ALPNOfferedClientHelloExplorer.ClientHello clientHello) {
+        String[] enabledProtocols = delegate.getEnabledProtocols();
         boolean serverTls13 = false;
-        boolean serverTls13Only = true;
-        for (String protocol : delegate.getEnabledProtocols()) {
+        for (String protocol : enabledProtocols) {
             serverTls13 |= "TLSv1.3".equals(protocol);
-            serverTls13Only &= "TLSv1.3".equals(protocol);
         }
         // RFC 9113 section 9.2.2 applies the mandatory cipher to TLS 1.2 only.
         // Preserve the TLS 1.2 checks if either version could be negotiated.
-        if (serverTls13 && clientHello.tls13 && (serverTls13Only || clientHello.tls13Only)) {
+        if (serverTls13 && clientHello.tls13 && (isTls13Only(enabledProtocols) || clientHello.tls13Only)) {
             return;
         }
 
@@ -110,7 +115,7 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
                 clientIsCompliant = true;
             }
         }
-        if (!clientIsCompliant || !AlpnOpenListener.hasRequiredTls12Cipher(delegate)) {
+        if (!clientIsCompliant || (checkServerTls12Cipher && !AlpnOpenListener.hasRequiredTls12Cipher(delegate))) {
             invalidAlpnRunnable.run();
         } else {
             List<String> ciphers = new ArrayList<>();
@@ -121,6 +126,18 @@ public class ALPNLimitingSSLEngine extends SSLEngine {
             }
             delegate.setEnabledCipherSuites(ciphers.toArray(new String[ciphers.size()]));
         }
+    }
+
+    static boolean isTls13Only(String[] protocols) {
+        boolean tls13 = false;
+        for (String protocol : protocols) {
+            if ("TLSv1.3".equals(protocol)) {
+                tls13 = true;
+            } else if (!"SSLv2Hello".equals(protocol)) {
+                return false;
+            }
+        }
+        return tls13;
     }
 
     @Override

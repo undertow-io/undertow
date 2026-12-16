@@ -294,9 +294,9 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
                 ALPNLimitingSSLEngine alpnLimitingSSLEngine = new ALPNLimitingSSLEngine(newEngine, new Runnable() {
                     @Override
                     public void run() {
-                        provider.setProtocols(newEngine, new String[]{fallbackProtocol});
+                        provider.setProtocols(newEngine, fallbackProtocol == null ? new String[0] : new String[]{fallbackProtocol});
                     }
-                });
+                }, fallbackProtocol != null);
                 selectedALPNEngine.complete(new SelectedAlpn(newEngine, provider)); //we don't want the limiting engine, but the actual one we can use with a provider
                 return alpnLimitingSSLEngine;
             }
@@ -309,6 +309,14 @@ public class AlpnOpenListener implements ChannelListener<StreamConnection>, Open
 
     }
 
+    /**
+     * Returns whether the configured engine is eligible for HTTP/2 ALPN negotiation.
+     * For TLS 1.3-enabled engines, the applicable TLS 1.2 cipher requirements are
+     * evaluated separately against the ClientHello before the handshake.
+     *
+     * @param engine the configured SSL engine
+     * @return whether the engine is eligible for HTTP/2 negotiation
+     */
     public static boolean engineSupportsHTTP2(SSLEngine engine) {
         for (String protocol : engine.getEnabledProtocols()) {
             if ("TLSv1.3".equals(protocol)) {

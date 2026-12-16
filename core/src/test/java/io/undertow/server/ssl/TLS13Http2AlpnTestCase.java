@@ -26,6 +26,17 @@ import javax.net.ssl.SSLParameters;
 
 import io.undertow.Undertow;
 import io.undertow.UndertowOptions;
+import io.undertow.server.DefaultByteBufferPool;
+import io.undertow.server.protocol.http.AlpnOpenListener;
+import io.undertow.server.protocol.http2.Http2OpenListener;
+import io.undertow.protocols.ssl.UndertowXnioSsl;
+import org.xnio.ChannelListeners;
+import org.xnio.OptionMap;
+import org.xnio.Xnio;
+import org.xnio.XnioWorker;
+import org.xnio.channels.AcceptingChannel;
+import org.xnio.ssl.SslConnection;
+import java.util.concurrent.TimeUnit;
 import io.undertow.testutils.DefaultServer;
 import org.junit.Assert;
 import org.junit.Test;
@@ -93,6 +104,48 @@ public class TLS13Http2AlpnTestCase {
                 new String[]{AES13, CBC12}, TLS12, HttpClient.Version.HTTP_1_1);
     }
 
+    @Test
+    public void h2OnlyMixedListenerWithoutMandatoryCipher() throws Exception {
+        XnioWorker worker = Xnio.getInstance().createWorker(OptionMap.builder()
+                .set(Options.WORKER_IO_THREADS, 1).set(Options.WORKER_TASK_CORE_THREADS, 2)
+                .set(Options.WORKER_TASK_MAX_THREADS, 2).getMap());
+        try (DefaultByteBufferPool pool = new DefaultByteBufferPool(false, 16384)) {
+            Http2OpenListener h2 = new Http2OpenListener(pool, OptionMap.EMPTY);
+            h2.setRootHandler(exchange -> exchange.getResponseSender().send(exchange.getProtocol().toString()));
+            AlpnOpenListener alpn = new AlpnOpenListener(pool).addProtocol(Http2OpenListener.HTTP2, h2, 10);
+            UndertowXnioSsl ssl = new UndertowXnioSsl(worker.getXnio(), OptionMap.EMPTY,
+                    DefaultServer.getServerSslContext());
+            OptionMap options = OptionMap.builder()
+                    .set(Options.SSL_ENABLED_PROTOCOLS, Sequence.of(TLS13, TLS12))
+                    .set(Options.SSL_ENABLED_CIPHER_SUITES, Sequence.of(AES13, "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"))
+                    .getMap();
+            try (AcceptingChannel<SslConnection> server = ssl.createSslConnectionServer(worker,
+                    new InetSocketAddress("localhost", 0), ChannelListeners.openListenerAdapter(alpn), options)) {
+                server.resumeAccepts();
+                int port = server.getLocalAddress(InetSocketAddress.class).getPort();
+                request(port, new String[]{TLS13, TLS12}, new String[]{AES13, AES12},
+                        TLS13, HttpClient.Version.HTTP_2);
+            } finally {
+                h2.closeConnections();
+            }
+        } finally {
+            worker.shutdownNow();
+            worker.awaitTermination(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    public void mixedBothWithoutMandatoryCipher() throws Exception {
+        check(new String[]{TLS13, TLS12}, new String[]{AES13, CBC12}, new String[]{TLS13, TLS12},
+                new String[]{AES13, CBC12}, TLS13, HttpClient.Version.HTTP_1_1);
+    }
+
+    @Test
+    public void mixedClientWithoutTls13Cipher() throws Exception {
+        check(new String[]{TLS13, TLS12}, new String[]{AES13, CBC12}, new String[]{TLS13, TLS12},
+                new String[]{CBC12}, TLS12, HttpClient.Version.HTTP_1_1);
+    }
+
     private void check(String[] serverProtocols, String[] serverCiphers, String[] clientProtocols,
                        String[] clientCiphers, String tlsVersion, HttpClient.Version httpVersion) throws Exception {
         SSLContext context = DefaultServer.getServerSslContext();
@@ -110,26 +163,31 @@ public class TLS13Http2AlpnTestCase {
         server.start();
         try {
             int port = ((InetSocketAddress) server.getListenerInfo().get(0).getAddress()).getPort();
-            SSLParameters parameters = new SSLParameters();
-            parameters.setProtocols(clientProtocols);
-            if (clientCiphers != null) {
-                parameters.setCipherSuites(clientCiphers);
-            }
-            HttpClient client = HttpClient.newBuilder()
-                    .sslContext(DefaultServer.createClientSslContext("TLS"))
-                    .sslParameters(parameters)
-                    .version(HttpClient.Version.HTTP_2)
-                    .connectTimeout(Duration.ofSeconds(10))
-                    .build();
-            HttpResponse<String> response = client.send(HttpRequest.newBuilder(
-                    URI.create("https://localhost:" + port + "/"))
-                    .timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
-            Assert.assertEquals(200, response.statusCode());
-            Assert.assertEquals(tlsVersion, response.sslSession().orElseThrow().getProtocol());
-            Assert.assertEquals(httpVersion, response.version());
-            Assert.assertEquals(httpVersion == HttpClient.Version.HTTP_2 ? "HTTP/2.0" : "HTTP/1.1", response.body());
+            request(port, clientProtocols, clientCiphers, tlsVersion, httpVersion);
         } finally {
             server.stop();
         }
+    }
+
+    private void request(int port, String[] clientProtocols, String[] clientCiphers,
+                         String tlsVersion, HttpClient.Version httpVersion) throws Exception {
+        SSLParameters parameters = new SSLParameters();
+        parameters.setProtocols(clientProtocols);
+        if (clientCiphers != null) {
+            parameters.setCipherSuites(clientCiphers);
+        }
+        HttpClient client = HttpClient.newBuilder()
+                .sslContext(DefaultServer.createClientSslContext("TLS"))
+                .sslParameters(parameters)
+                .version(HttpClient.Version.HTTP_2)
+                .connectTimeout(Duration.ofSeconds(10))
+                .build();
+        HttpResponse<String> response = client.send(HttpRequest.newBuilder(
+                URI.create("https://localhost:" + port + "/"))
+                .timeout(Duration.ofSeconds(10)).build(), HttpResponse.BodyHandlers.ofString());
+        Assert.assertEquals(200, response.statusCode());
+        Assert.assertEquals(tlsVersion, response.sslSession().orElseThrow().getProtocol());
+        Assert.assertEquals(httpVersion, response.version());
+        Assert.assertEquals(httpVersion == HttpClient.Version.HTTP_2 ? "HTTP/2.0" : "HTTP/1.1", response.body());
     }
 }
