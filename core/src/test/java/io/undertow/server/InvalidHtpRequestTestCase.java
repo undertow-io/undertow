@@ -131,4 +131,30 @@ public class InvalidHtpRequestTestCase {
             client.getConnectionManager().shutdown();
         }
     }
+
+    @Test
+    public void testTransferEncodingChunkedNotFinal() throws IOException {
+        final TestHttpClient client = new TestHttpClient();
+        try {
+            HttpRequestBase method = new HttpGet(DefaultServer.getDefaultServerURL());
+            method.addHeader(Headers.TRANSFER_ENCODING_STRING, "chunked, gzip");
+            HttpResponse result = client.execute(method);
+            Assert.assertEquals(StatusCodes.BAD_REQUEST, result.getStatusLine().getStatusCode());
+        } finally {
+            client.getConnectionManager().shutdown();
+        }
+    }
+
+    @Test
+    public void testUnknownTransferEncoding() throws IOException {
+        final TestHttpClient client = new TestHttpClient();
+        try {
+            HttpRequestBase method = new HttpGet(DefaultServer.getDefaultServerURL());
+            method.addHeader(Headers.TRANSFER_ENCODING_STRING, "xchunked");
+            HttpResponse result = client.execute(method);
+            Assert.assertEquals(StatusCodes.NOT_IMPLEMENTED, result.getStatusLine().getStatusCode());
+        } finally {
+            client.getConnectionManager().shutdown();
+        }
+    }
 }
