@@ -35,6 +35,7 @@ import io.undertow.util.ConnectionUtils;
 import io.undertow.util.Cookies;
 import io.undertow.util.HttpString;
 import io.undertow.util.Methods;
+import io.undertow.util.NotImplementedException;
 import io.undertow.util.Protocols;
 import io.undertow.util.StringWriteChannelListener;
 import org.xnio.ChannelListener;
@@ -66,6 +67,7 @@ final class HttpReadListener implements ChannelListener<ConduitStreamSourceChann
 
 
     private static final String BAD_REQUEST = "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+    private static final String NOT_IMPLEMENTED = "HTTP/1.1 501 Not Implemented\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
 
     private final HttpServerConnection connection;
     private final RequestState state = new RequestState();
@@ -261,6 +263,9 @@ final class HttpReadListener implements ChannelListener<ConduitStreamSourceChann
 
             //TODO: make this configurable/dynamic, to either allow users provide their own here or in chain
             Connectors.executeRootHandler(HostHeaderHandler.WRAPPER.wrap(connection.getRootHandler()), httpServerExchange);
+        } catch (NotImplementedException e) {
+            sendNotImplementedAndClose(connection.getChannel());
+            return;
         } catch (Throwable t) {
             sendBadRequestAndClose(connection.getChannel(), t);
             return;
@@ -286,6 +291,23 @@ final class HttpReadListener implements ChannelListener<ConduitStreamSourceChann
         } else if (res == -1) {
             IoUtils.safeClose(connection);
         }
+    }
+
+    private void sendNotImplementedAndClose(final StreamConnection connection) {
+        connection.getSourceChannel().suspendReads();
+        new StringWriteChannelListener(NOT_IMPLEMENTED) {
+            @Override
+            protected void writeDone(final StreamSinkChannel c) {
+                super.writeDone(c);
+                c.suspendWrites();
+                IoUtils.safeClose(connection);
+            }
+
+            @Override
+            protected void handleError(StreamSinkChannel channel, IOException e) {
+                IoUtils.safeClose(connection);
+            }
+        }.setup(connection.getSinkChannel());
     }
 
     private void sendBadRequestAndClose(final StreamConnection connection, final Throwable exception) {

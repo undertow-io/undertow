@@ -18,6 +18,8 @@
 
 package io.undertow.server.protocol.http;
 
+import java.util.Set;
+
 import io.undertow.UndertowLogger;
 import io.undertow.UndertowOptions;
 import io.undertow.conduits.ChunkedStreamSinkConduit;
@@ -29,7 +31,9 @@ import io.undertow.conduits.HeadStreamSinkConduit;
 import io.undertow.conduits.PreChunkedStreamSinkConduit;
 import io.undertow.server.Connectors;
 import io.undertow.server.HttpServerExchange;
+import io.undertow.util.BadRequestException;
 import io.undertow.util.DateUtils;
+import io.undertow.util.NotImplementedException;
 import io.undertow.util.HeaderMap;
 import io.undertow.util.Headers;
 import io.undertow.util.HttpString;
@@ -54,6 +58,8 @@ class HttpTransferEncoding {
 
     private static final Logger log = Logger.getLogger("io.undertow.server.handler.transfer-encoding");
 
+    private static final Set<String> KNOWN_TRANSFER_ENCODINGS = Set.of(Headers.CHUNKED_STRING, Headers.IDENTITY_STRING);
+
 
     /**
      * Construct a new instance.
@@ -61,7 +67,7 @@ class HttpTransferEncoding {
     private HttpTransferEncoding() {
     }
 
-    public static void setupRequest(final HttpServerExchange exchange) {
+    public static void setupRequest(final HttpServerExchange exchange) throws BadRequestException, NotImplementedException {
         final HeaderMap requestHeaders = exchange.getRequestHeaders();
         final String connectionHeader = requestHeaders.getFirst(Headers.CONNECTION);
         final String transferEncodingHeader = requestHeaders.getLast(Headers.TRANSFER_ENCODING);
@@ -103,16 +109,25 @@ class HttpTransferEncoding {
 
     }
 
-    private static boolean handleRequestEncoding(final HttpServerExchange exchange, String transferEncodingHeader, String contentLengthHeader, HttpServerConnection connection, PipeliningBufferingStreamSinkConduit pipeliningBuffer, boolean persistentConnection) {
+    private static boolean handleRequestEncoding(final HttpServerExchange exchange, String transferEncodingHeader, String contentLengthHeader, HttpServerConnection connection, PipeliningBufferingStreamSinkConduit pipeliningBuffer, boolean persistentConnection) throws BadRequestException, NotImplementedException {
 
-        HttpString transferEncoding = Headers.IDENTITY;
         if (transferEncodingHeader != null) {
-            transferEncoding = new HttpString(transferEncodingHeader);
+            if (!KNOWN_TRANSFER_ENCODINGS.contains(transferEncodingHeader)) {
+                if (transferEncodingHeader.indexOf(',') >= 0) {
+                    // compound transfer encodings are not supported
+                    throw new BadRequestException();
+                }
+                // unknown single coding per RFC 9112 §6.1
+                throw new NotImplementedException();
+            }
+            if (Headers.CHUNKED_STRING.equals(transferEncodingHeader)) {
+                ConduitStreamSourceChannel sourceChannel = ((HttpServerConnection) exchange.getConnection()).getChannel().getSourceChannel();
+                sourceChannel.setConduit(new ChunkedStreamSourceConduit(sourceChannel.getConduit(), exchange, chunkedDrainListener(exchange)));
+                return persistentConnection;
+            }
         }
-        if (transferEncodingHeader != null && !transferEncoding.equals(Headers.IDENTITY)) {
-            ConduitStreamSourceChannel sourceChannel = ((HttpServerConnection) exchange.getConnection()).getChannel().getSourceChannel();
-            sourceChannel.setConduit(new ChunkedStreamSourceConduit(sourceChannel.getConduit(), exchange, chunkedDrainListener(exchange)));
-        } else if (contentLengthHeader != null) {
+
+        if (contentLengthHeader != null) {
             final long contentLength;
             contentLength = parsePositiveLong(contentLengthHeader);
             if (contentLength == 0L) {

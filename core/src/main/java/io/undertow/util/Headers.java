@@ -222,8 +222,10 @@ public final class Headers {
 
     // Transfer codings
 
-    public static final HttpString CHUNKED = new HttpString("chunked");
-    // IDENTITY
+    public static final String CHUNKED_STRING = "chunked";
+    public static final String IDENTITY_STRING = "identity";
+    public static final HttpString CHUNKED = new HttpString(CHUNKED_STRING);
+    // IDENTITY — reuses Headers.IDENTITY (content coding constant)
     // GZIP
     // COMPRESS
     // DEFLATE
