@@ -18,6 +18,8 @@
 
 package io.undertow.server.session;
 
+import static io.undertow.server.session.SessionConfigUtil.trimQuotes;
+
 import io.undertow.UndertowLogger;
 import io.undertow.server.HttpServerExchange;
 import io.undertow.server.handlers.Cookie;
@@ -31,7 +33,6 @@ import io.undertow.server.handlers.CookieImpl;
  * @author <a href="mailto:ropalka@redhat.com">Richard Opalka</a>
  */
 public class SessionCookieConfig extends CookieAttributes<SessionCookieConfig> implements SessionConfig {
-
     public static final String DEFAULT_SESSION_ID = "JSESSIONID";
     public static final String DEFAULT_PATH = "/";
     private String cookieName = DEFAULT_SESSION_ID;
@@ -48,18 +49,17 @@ public class SessionCookieConfig extends CookieAttributes<SessionCookieConfig> i
     }
 
     @Override
-    public void setSessionId(final HttpServerExchange exchange, final String sessionId) {
-
+    public void setSessionId(final HttpServerExchange exchange, String sessionId) {
+        sessionId = trimQuotes(sessionId);
         Cookie cookie = new CookieImpl(cookieName, sessionId, super.kernel);
-
         exchange.setResponseCookie(cookie);
         UndertowLogger.SESSION_LOGGER.tracef("Setting session cookie session id %s on %s", sessionId, exchange);
     }
 
     @Override
-    public void clearSession(final HttpServerExchange exchange, final String sessionId) {
-        Cookie cookie = new CookieImpl(cookieName, sessionId, super.kernel)
-                .setMaxAge(0);
+    public void clearSession(final HttpServerExchange exchange, String sessionId) {
+        sessionId = trimQuotes(sessionId);
+        Cookie cookie = new CookieImpl(cookieName, sessionId, super.kernel).setMaxAge(0);
         exchange.setResponseCookie(cookie);
         UndertowLogger.SESSION_LOGGER.tracef("Clearing session cookie session id %s on %s", sessionId, exchange);
     }
@@ -68,6 +68,7 @@ public class SessionCookieConfig extends CookieAttributes<SessionCookieConfig> i
     public String findSessionId(final HttpServerExchange exchange) {
         final Cookie cookie = exchange.getRequestCookie(cookieName);
         if (cookie != null) {
+            cookie.setValue(trimQuotes(cookie.getValue()));
             UndertowLogger.SESSION_LOGGER.tracef("Found session cookie session id %s on %s", cookie, exchange);
             return cookie.getValue();
         }
