@@ -18,6 +18,8 @@
 
 package io.undertow.server.session;
 
+import static io.undertow.server.session.SessionConfigUtil.trimQuotes;
+
 import java.util.Deque;
 import java.util.Locale;
 
@@ -42,14 +44,16 @@ public class PathParameterSessionConfig implements SessionConfig {
     }
 
     @Override
-    public void setSessionId(final HttpServerExchange exchange, final String sessionId) {
+    public void setSessionId(final HttpServerExchange exchange, String sessionId) {
+        sessionId = trimQuotes(sessionId);
         exchange.getPathParameters().remove(name);
         exchange.addPathParam(name, sessionId);
         UndertowLogger.SESSION_LOGGER.tracef("Setting path parameter session id %s on %s", sessionId, exchange);
     }
 
     @Override
-    public void clearSession(final HttpServerExchange exchange, final String sessionId) {
+    public void clearSession(final HttpServerExchange exchange, String sessionId) {
+        sessionId = trimQuotes(sessionId);
         UndertowLogger.SESSION_LOGGER.tracef("Clearing path parameter session id %s on %s", sessionId, exchange);
         exchange.getPathParameters().remove(name);
     }
@@ -60,8 +64,9 @@ public class PathParameterSessionConfig implements SessionConfig {
         if (stringDeque == null) {
             return null;
         }
-        UndertowLogger.SESSION_LOGGER.tracef("Found path parameter session id %s on %s", stringDeque.getFirst(), exchange);
-        return stringDeque.getFirst();
+        final String sessionId = trimQuotes(stringDeque.getFirst());
+        UndertowLogger.SESSION_LOGGER.tracef("Found path parameter session id %s on %s", sessionId, exchange);
+        return sessionId;
     }
 
     @Override
@@ -77,7 +82,8 @@ public class PathParameterSessionConfig implements SessionConfig {
      * @param sessionId Session id to be included in the encoded URL
      */
     @Override
-    public String rewriteUrl(final String url, final String sessionId) {
+    public String rewriteUrl(final String url, String sessionId) {
+        sessionId = trimQuotes(sessionId);
         if ((url == null) || (sessionId == null))
             return (url);
 

@@ -18,6 +18,8 @@
 
 package io.undertow.server.session;
 
+import static io.undertow.server.session.SessionConfigUtil.trimQuotes;
+
 import io.undertow.UndertowLogger;
 import io.undertow.server.HttpServerExchange;
 import io.undertow.server.SSLSessionInfo;
@@ -84,7 +86,8 @@ public class SslSessionConfig implements SessionConfig {
     }
 
     @Override
-    public void setSessionId(final HttpServerExchange exchange, final String sessionId) {
+    public void setSessionId(final HttpServerExchange exchange, String sessionId) {
+        sessionId = trimQuotes(sessionId);
         UndertowLogger.SESSION_LOGGER.tracef("Setting SSL session id %s on %s", sessionId, exchange);
         SSLSessionInfo sslSession = exchange.getConnection().getSslSessionInfo();
         if (sslSession == null) {
@@ -101,7 +104,8 @@ public class SslSessionConfig implements SessionConfig {
     }
 
     @Override
-    public void clearSession(final HttpServerExchange exchange, final String sessionId) {
+    public void clearSession(final HttpServerExchange exchange, String sessionId) {
+        sessionId = trimQuotes(sessionId);
         UndertowLogger.SESSION_LOGGER.tracef("Clearing SSL session id %s on %s", sessionId, exchange);
         SSLSessionInfo sslSession = exchange.getConnection().getSslSessionInfo();
         if (sslSession == null) {
@@ -123,11 +127,11 @@ public class SslSessionConfig implements SessionConfig {
         SSLSessionInfo sslSession = exchange.getConnection().getSslSessionInfo();
         if (sslSession == null) {
             if (fallbackSessionConfig != null) {
-                return fallbackSessionConfig.findSessionId(exchange);
+                return trimQuotes(fallbackSessionConfig.findSessionId(exchange));
             }
         } else {
             synchronized (this) {
-                String sessionId = sessions.get(new Key(sslSession.getSessionId()));
+                String sessionId = trimQuotes(sessions.get(new Key(sslSession.getSessionId())));
                 if(sessionId != null) {
                     UndertowLogger.SESSION_LOGGER.tracef("Found SSL session id %s on %s", sessionId, exchange);
                 }
