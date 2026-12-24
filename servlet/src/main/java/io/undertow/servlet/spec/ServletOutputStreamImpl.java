@@ -353,6 +353,7 @@ public class ServletOutputStreamImpl extends ServletOutputStream implements Buff
                 } else {
                     final ByteBuffer[] bufs = new ByteBuffer[buffers.length + 1];
                     buffer.flip();
+                    boolean clearBuffer = true;
                     try {
                         bufs[0] = buffer;
                         System.arraycopy(buffers, 0, bufs, 1, buffers.length);
@@ -373,13 +374,18 @@ public class ServletOutputStreamImpl extends ServletOutputStream implements Buff
                                 copy.flip();
                                 this.buffersToWrite = new ByteBuffer[] { buffer, copy };
                                 clearFlags(FLAG_READY);
+                                //buffer is now owned by buffersToWrite, it must stay flipped so that the
+                                //write listener writes out what is left of it and nothing else. It is cleared
+                                //once buffersToWrite has been fully written.
+                                clearBuffer = false;
                                 channel.resumeWrites();
                                 return;
                             }
                         } while (written < toWrite);
                     } finally {
-                        if (buffer != null)
+                        if (buffer != null && clearBuffer) {
                             buffer.compact();
+                        }
                     }
                 }
             } finally {
