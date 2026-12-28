@@ -234,6 +234,26 @@ public class ByteRangeTestCase {
     }
 
     @Test
+    public void testIfRangeDateIgnoresMilliseconds() {
+        ByteRange byteRange = ByteRange.parse("bytes=2-3");
+        Date lastModified = new Date(1559820153123L);
+
+        Assert.assertEquals(206, byteRange.getResponseResult(10,
+                DateUtils.toDateString(lastModified), lastModified, null).getStatusCode());
+        Assert.assertNull(byteRange.getResponseResult(10,
+                DateUtils.toDateString(new Date(1559820152123L)), lastModified, null));
+    }
+
+    @Test
+    public void testIfRangeWithoutUsableDate() {
+        ByteRange byteRange = ByteRange.parse("bytes=2-3");
+        Date lastModified = new Date(1559820153000L);
+
+        Assert.assertNull(byteRange.getResponseResult(10, "notadate", lastModified, null));
+        Assert.assertNull(byteRange.getResponseResult(10, DateUtils.toDateString(lastModified), null, null));
+    }
+
+    @Test
     public void testGetResponseResultNull() {
         ByteRange byteRange = new ByteRange(new ArrayList<>());
         Assert.assertNull(byteRange.getResponseResult(0, "1",
