@@ -342,7 +342,7 @@ public class DefaultServlet extends HttpServlet {
                     //TODO: figure out what to do with the content encoded resource manager
                     final ByteRange range = ByteRange.parse(req.getHeader(Headers.RANGE_STRING));
                     if(range != null) {
-                        rangeResponse = range.getResponseResult(resource.getContentLength(), req.getHeader(Headers.IF_RANGE_STRING), resource.getLastModified(), resource.getETag() == null ? null : resource.getETag().getTag());
+                        rangeResponse = range.getResponseResult(resource.getContentLength(), req.getHeader(Headers.IF_RANGE_STRING), resource.getLastModified(), resource.getETag() == null ? null : resource.getETag().toString());
                         if(rangeResponse != null){
                             start = rangeResponse.getStart();
                             end = rangeResponse.getEnd();

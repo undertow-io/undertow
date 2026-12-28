@@ -279,7 +279,7 @@ public class ResourceHandler implements HttpHandler {
                     //TODO: figure out what to do with the content encoded resource manager
                     ByteRange range = ByteRange.parse(exchange.getRequestHeaders().getFirst(Headers.RANGE));
                     if(range != null && range.getRanges() == 1 && resource.getContentLength() != null) {
-                        rangeResponse = range.getResponseResult(resource.getContentLength(), exchange.getRequestHeaders().getFirst(Headers.IF_RANGE), resource.getLastModified(), resource.getETag() == null ? null : resource.getETag().getTag());
+                        rangeResponse = range.getResponseResult(resource.getContentLength(), exchange.getRequestHeaders().getFirst(Headers.IF_RANGE), resource.getLastModified(), resource.getETag() == null ? null : resource.getETag().toString());
                         if(rangeResponse != null){
                             start = rangeResponse.getStart();
                             end = rangeResponse.getEnd();

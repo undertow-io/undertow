@@ -19,11 +19,14 @@
 package io.undertow.servlet.test.defaultservlet;
 
 import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Paths;
 import java.util.Date;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.ServletException;
 
 import io.undertow.server.handlers.PathHandler;
+import io.undertow.server.handlers.resource.PathResourceManager;
 import io.undertow.servlet.api.DeploymentInfo;
 import io.undertow.servlet.api.DeploymentManager;
 import io.undertow.servlet.api.FilterInfo;
@@ -38,6 +41,7 @@ import io.undertow.testutils.DefaultServer;
 import io.undertow.testutils.HttpClientUtils;
 import io.undertow.testutils.TestHttpClient;
 import io.undertow.util.DateUtils;
+import io.undertow.util.ETag;
 import io.undertow.util.Headers;
 import io.undertow.util.StatusCodes;
 import org.apache.http.HttpResponse;
@@ -59,7 +63,7 @@ public class DefaultServletTestCase {
 
 
     @BeforeClass
-    public static void setup() throws ServletException {
+    public static void setup() throws ServletException, URISyntaxException {
 
         final PathHandler root = new PathHandler();
         final ServletContainer container = ServletContainer.Factory.newInstance();
@@ -89,6 +93,20 @@ public class DefaultServletTestCase {
         DeploymentManager manager = container.addDeployment(builder);
         manager.deploy();
         root.addPrefixPath(builder.getContextPath(), manager.start());
+
+        DeploymentInfo etagBuilder = new DeploymentInfo()
+                .setClassIntrospecter(TestClassIntrospector.INSTANCE)
+                .setClassLoader(ServletPathMappingTestCase.class.getClassLoader())
+                .setContextPath("/etagContext")
+                .setDeploymentName("etagContext.war")
+                .setResourceManager(PathResourceManager.builder()
+                        .setBase(Paths.get(DefaultServletTestCase.class.getResource("range.txt").toURI()).getParent())
+                        .setETagFunction(p -> new ETag(false, "someetag")).build());
+        etagBuilder.addServlet(new ServletInfo("default", DefaultServlet.class)
+                .addMapping("/*"));
+        DeploymentManager etagManager = container.addDeployment(etagBuilder);
+        etagManager.deploy();
+        root.addPrefixPath(etagBuilder.getContextPath(), etagManager.start());
 
         DefaultServer.setRootHandler(root);
     }
@@ -228,6 +246,29 @@ public class DefaultServletTestCase {
             Assert.assertEquals("0123456789", response);
             Assert.assertNull(result.getFirstHeader(Headers.CONTENT_RANGE_STRING));
 
+        } finally {
+            client.getConnectionManager().shutdown();
+        }
+    }
+
+    @Test
+    public void testIfRangeWithETag() throws IOException {
+        String uri = DefaultServer.getDefaultServerURL() + "/etagContext/range.txt";
+        TestHttpClient client = new TestHttpClient();
+        try {
+            HttpGet get = new HttpGet(uri);
+            get.addHeader(Headers.RANGE_STRING, "bytes=2-3");
+            get.addHeader(Headers.IF_RANGE_STRING, "\"someetag\"");
+            HttpResponse result = client.execute(get);
+            Assert.assertEquals(StatusCodes.PARTIAL_CONTENT, result.getStatusLine().getStatusCode());
+            Assert.assertEquals("23", EntityUtils.toString(result.getEntity()));
+
+            get = new HttpGet(uri);
+            get.addHeader(Headers.RANGE_STRING, "bytes=2-3");
+            get.addHeader(Headers.IF_RANGE_STRING, "\"otheretag\"");
+            result = client.execute(get);
+            Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
+            Assert.assertEquals("0123456789", EntityUtils.toString(result.getEntity()));
         } finally {
             client.getConnectionManager().shutdown();
         }

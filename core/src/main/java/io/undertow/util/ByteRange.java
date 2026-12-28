@@ -145,7 +145,8 @@ public class ByteRange {
                 }
             } else {
                 Date ifDate = DateUtils.parseDate(ifRange);
-                if(ifDate != null && lastModified != null && ifDate.getTime() < lastModified.getTime()) {
+                //HTTP dates have no milliseconds, so allow for them in the last modified date
+                if(ifDate == null || lastModified == null || ifDate.getTime() + 999 < lastModified.getTime()) {
                     return null;
                 }
             }

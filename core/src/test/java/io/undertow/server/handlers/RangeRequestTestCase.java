@@ -28,6 +28,7 @@ import io.undertow.server.handlers.resource.ResourceHandler;
 import io.undertow.testutils.DefaultServer;
 import io.undertow.testutils.TestHttpClient;
 import io.undertow.util.DateUtils;
+import io.undertow.util.ETag;
 import io.undertow.util.Headers;
 import io.undertow.util.StatusCodes;
 import org.apache.http.HttpResponse;
@@ -65,6 +66,8 @@ public class RangeRequestTestCase {
         }, true));
         path.addPrefixPath("/resource",  new ResourceHandler( new PathResourceManager(rootPath, 10485760))
                 .setDirectoryListingEnabled(true));
+        path.addPrefixPath("/etagresource",  new ResourceHandler(PathResourceManager.builder().setBase(rootPath)
+                .setETagFunction(p -> new ETag(false, "someetag")).build()));
         path.addPrefixPath("/cachedresource",  new ResourceHandler(new CachingResourceManager(1000, 1000000, new DirectBufferCache(1000, 10, 10000), new PathResourceManager(rootPath, 10485760), -1))
                 .setDirectoryListingEnabled(true));
         DefaultServer.setRootHandler(path);
@@ -77,6 +80,10 @@ public class RangeRequestTestCase {
     @Test
     public void testResourceHandler() throws IOException, InterruptedException {
         runTest("/resource/range.txt", false);
+    }
+    @Test
+    public void testResourceHandlerWithETag() throws IOException, InterruptedException {
+        runTest("/etagresource/range.txt", true);
     }
     @Test
     public void testCachedResourceHandler() throws IOException, InterruptedException {
