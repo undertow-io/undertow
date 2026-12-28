@@ -99,4 +99,38 @@ public class CacheHandlerTestCase {
         }
     }
 
+    @Test
+    public void testCachedResponseKeepsETagAndContentLanguage() throws IOException {
+        final AtomicInteger responseCount = new AtomicInteger();
+        final HttpHandler messageHandler = new HttpHandler() {
+            @Override
+            public void handleRequest(final HttpServerExchange exchange) throws Exception {
+                exchange.getResponseHeaders().put(Headers.ETAG, "\"version1\"");
+                exchange.getResponseHeaders().put(Headers.CONTENT_LANGUAGE, "en");
+                final ResponseCache cache = exchange.getAttachment(ResponseCache.ATTACHMENT_KEY);
+                if (!cache.tryServeResponse()) {
+                    final String data = "Response " + responseCount.incrementAndGet();
+                    exchange.getResponseHeaders().put(Headers.CONTENT_LENGTH, data.length() + "");
+                    exchange.getResponseSender().send(data);
+                }
+            }
+        };
+        DefaultServer.setRootHandler(new CacheHandler(new DirectBufferCache(100, 10, 1000), messageHandler));
+
+        TestHttpClient client = new TestHttpClient();
+        try {
+            HttpGet get = new HttpGet(DefaultServer.getDefaultServerURL() + "/path");
+            //it takes 5 hits to make an entry actually get cached, so the last response comes from the cache
+            for (int i = 1; i <= 6; ++i) {
+                HttpResponse result = client.execute(get);
+                Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
+                Assert.assertEquals("Response " + Math.min(i, 5), HttpClientUtils.readResponse(result));
+                Assert.assertEquals("\"version1\"", result.getFirstHeader(Headers.ETAG_STRING).getValue());
+                Assert.assertEquals("en", result.getFirstHeader(Headers.CONTENT_LANGUAGE_STRING).getValue());
+            }
+        } finally {
+            client.getConnectionManager().shutdown();
+        }
+    }
+
 }
