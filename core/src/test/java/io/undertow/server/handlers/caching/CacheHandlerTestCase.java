@@ -33,6 +33,7 @@ import io.undertow.testutils.TestHttpClient;
 import io.undertow.util.StatusCodes;
 import org.apache.http.HttpResponse;
 import org.apache.http.client.methods.HttpGet;
+import org.apache.http.client.methods.HttpHead;
 import org.junit.Assert;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -94,6 +95,32 @@ public class CacheHandlerTestCase {
             Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
             Assert.assertEquals("Response 6", HttpClientUtils.readResponse(result));
 
+        } finally {
+            client.getConnectionManager().shutdown();
+        }
+    }
+
+    @Test
+    public void testResponseLargerThanMaxIntIsNotCached() throws IOException {
+        final long length = Integer.MAX_VALUE + 1L;
+        final HttpHandler messageHandler = new HttpHandler() {
+            @Override
+            public void handleRequest(final HttpServerExchange exchange) throws Exception {
+                final ResponseCache cache = exchange.getAttachment(ResponseCache.ATTACHMENT_KEY);
+                if (!cache.tryServeResponse()) {
+                    exchange.setResponseContentLength(length);
+                    exchange.endExchange();
+                }
+            }
+        };
+        DefaultServer.setRootHandler(new CacheHandler(new DirectBufferCache(100, 10, 1000), messageHandler));
+
+        TestHttpClient client = new TestHttpClient();
+        try {
+            //a HEAD request, so that the test does not have to transfer the content
+            HttpResponse result = client.execute(new HttpHead(DefaultServer.getDefaultServerURL() + "/path"));
+            Assert.assertEquals(StatusCodes.OK, result.getStatusLine().getStatusCode());
+            Assert.assertEquals(Long.toString(length), result.getFirstHeader(Headers.CONTENT_LENGTH_STRING).getValue());
         } finally {
             client.getConnectionManager().shutdown();
         }
