@@ -73,9 +73,13 @@ public class CacheHandler implements HttpHandler {
                     //we don't cache chunked requests
                     return factory.create();
                 }
-                int length = Integer.parseInt(lengthString);
+                final long length = Long.parseLong(lengthString);
+                if(length > Integer.MAX_VALUE) {
+                    //too large for a cache entry
+                    return factory.create();
+                }
                 final CachedHttpRequest key = new CachedHttpRequest(exchange);
-                final DirectBufferCache.CacheEntry entry = cache.add(key, length);
+                final DirectBufferCache.CacheEntry entry = cache.add(key, (int) length);
 
                 if (entry == null || entry.buffers().length == 0 || !entry.claimEnable()) {
                     return factory.create();
