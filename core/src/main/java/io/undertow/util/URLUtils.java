@@ -70,7 +70,20 @@ public class URLUtils {
     }
 
     public static int parsePathParams(final String string, final HttpServerExchange exchange, final String charset, final boolean doDecode, int maxParameters) throws ParameterLimitException {
-        return PATH_PARAM_PARSER.parse(string, exchange, charset, doDecode, maxParameters);
+        // MAX_PARAMETERS is a per-request limit, not a per-path-segment one. Callers
+        // invoke this method once per ';'-separated path segment of the same request
+        // target, so parameters already parsed from earlier segments of this request
+        // must count against the same budget; otherwise a request could carry up to
+        // maxParameters parameters per segment and exceed the configured limit by a
+        // factor of the segment count (the HTTP/1.1 parser enforces the limit
+        // cumulatively across the whole request target). The parameters already
+        // present on the exchange are exactly the ones parsed so far, so the
+        // allowance for this segment is the configured limit minus that count.
+        int existingParameters = 0;
+        for (java.util.Deque<String> values : exchange.getPathParameters().values()) {
+            existingParameters += values.size();
+        }
+        return PATH_PARAM_PARSER.parse(string, exchange, charset, doDecode, maxParameters - existingParameters);
     }
 
     /**
