@@ -380,12 +380,13 @@ public final class HttpServletResponseImpl implements HttpServletResponse {
     @Override
     public PrintWriter getWriter() throws IOException {
         if (writer == null) {
-            if (!Bits.anyAreSet(flags, CHARSET_SET_FLAG)) {
-                //servet 5.5
-                setCharacterEncoding(getCharacterEncoding());
-            }
             if (responseState == ResponseState.STREAM) {
                 throw UndertowServletMessages.MESSAGES.getOutputStreamAlreadyCalled();
+            }
+            if (!Bits.anyAreSet(flags, CHARSET_SET_FLAG)) {
+                //servet 5.5
+                //not setCharacterEncoding(), as that is ignored inside an include
+                updateCharacterEncoding(getCharacterEncoding());
             }
             responseState = ResponseState.WRITER;
             createOutputStream();
@@ -407,7 +408,14 @@ public final class HttpServletResponseImpl implements HttpServletResponse {
 
     @Override
     public void setCharacterEncoding(final String charset) {
-        if (Bits.anyAreSet(flags, INSIDE_INCLUDE_FLAG) || responseStarted() || writer != null || isCommitted()) {
+        if (Bits.anyAreSet(flags, INSIDE_INCLUDE_FLAG)) {
+            return;
+        }
+        updateCharacterEncoding(charset);
+    }
+
+    private void updateCharacterEncoding(final String charset) {
+        if (responseStarted() || writer != null || isCommitted()) {
             return;
         }
         if (charset != null) {
